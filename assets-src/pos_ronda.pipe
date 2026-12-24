@@ -1,0 +1,53 @@
+# Pos Ronda / Pos Kamling RW 04 Solo (~4.2m x 4.2m, menghadap +X dalam game / -Y di Bob)
+flat()
+
+# Lantai panggung keramik teraso + tangga depan
+_base = join(
+  box(4.4, 4.4, 0.36, z0=0),
+  box(1.8, 0.65, 0.18, z0=0) | move(0, -2.4, 0)
+)
+floor_stone = _base | mat("stone", color="#9b9286", roughness=0.9)
+
+# Dinding setengah badan plester putih-bata (kiri, kanan, belakang)
+_halfwall = join(
+  box(4.1, 0.22, 0.85, z0=0.36) | move(0, 1.85, 0),
+  box(0.22, 3.8, 0.85, z0=0.36) | move(-1.85, 0.05, 0),
+  box(0.22, 3.8, 0.85, z0=0.36) | move(1.85, 0.05, 0),
+  box(1.4, 0.22, 0.85, z0=0.36) | move(-1.25, -1.85, 0)
+)
+walls = _halfwall | mat("stucco", color="#dcd2bf", roughness=0.88)
+
+# Tiang kayu jati + bale-bale duduk + kentongan bambu
+_posts = [box(0.20, 0.20, 2.55, z0=0.36) | move(px, py, 0) for px in (-1.85, 1.85) for py in (-1.85, 1.85)]
+_benches = join(
+  box(3.2, 0.85, 0.12, z0=0.68) | move(0, 1.25, 0),
+  [box(0.12, 0.12, 0.34, z0=0.36) | move(lx, py, 0) for lx in (-1.4, 1.4) for py in (0.95, 1.55)]
+)
+_beams = join(
+  box(4.1, 0.18, 0.20, z0=2.85) | move(0, -1.85, 0),
+  box(4.1, 0.18, 0.20, z0=2.85) | move(0, 1.85, 0),
+  box(0.18, 4.1, 0.20, z0=2.85) | move(-1.85, 0, 0),
+  box(0.18, 4.1, 0.20, z0=2.85) | move(1.85, 0, 0)
+)
+wood = join(_posts, _benches, _beams) | mat("wood", color="#694225", roughness=0.78)
+
+# Kentongan kayu/bambu gantung di tiang depan
+_kentongan = join(
+  cyl(0.085, 0.62, z0=1.65, segs=10) | move(1.62, -1.85, 0),
+  cyl(0.015, 0.35, z0=2.25, segs=6) | move(1.62, -1.85, 0)
+)
+bamboo = _kentongan | mat("bamboo", color="#b88b4a", roughness=0.75)
+
+# Lampu gantung teras hangat
+_bulb = sphere(0.13, segs=10, rings=8, at=(0, -1.55, 2.55))
+lantern = _bulb | mat("glow", color="#fff0b8", emissive="#ffb742", emission_strength=2.4)
+
+# Atap limasan genteng
+_roof = join(
+  loft([
+    [(-2.5, -2.5, 3.0), (2.5, -2.5, 3.0), (2.5, 2.5, 3.0), (-2.5, 2.5, 3.0)],
+    [(-0.7, -0.3, 4.25), (0.7, -0.3, 4.25), (0.7, 0.3, 4.25), (-0.7, 0.3, 4.25)]
+  ]),
+  box(1.55, 0.22, 0.20, z0=4.25)
+)
+roof = _roof | mat("clay", color="#9c4228", roughness=0.84)

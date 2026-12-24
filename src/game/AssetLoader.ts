@@ -4,7 +4,17 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import type { AnimatedActor, CharacterAnimState } from './types.ts';
 
 export type CharacterModelKey = 'char_hero' | 'char_preman' | 'char_oknum' | 'char_boss' | 'char_warga';
-export type PropModelKey = 'motor_bebek' | 'angkringan' | 'gapura_solo' | 'pendopo_solo';
+export type PropModelKey =
+  | 'motor_bebek'
+  | 'angkringan'
+  | 'gapura_solo'
+  | 'pendopo_solo'
+  | 'ruko_solo'
+  | 'pasar_gede'
+  | 'pos_ronda'
+  | 'pohon_solo'
+  | 'becak_solo'
+  | 'mobil_indo';
 
 export class AssetLoader {
   private loader = new GLTFLoader();
@@ -21,6 +31,12 @@ export class AssetLoader {
       'angkringan',
       'gapura_solo',
       'pendopo_solo',
+      'ruko_solo',
+      'pasar_gede',
+      'pos_ronda',
+      'pohon_solo',
+      'becak_solo',
+      'mobil_indo',
     ];
     await Promise.all(
       keys.map(async (key) => {
@@ -47,7 +63,19 @@ export class AssetLoader {
       return this.createFallbackActor(key);
     }
 
-    const shadowParts = new Set(['shirt', 'pants', 'vest', 'uniform', 'suit', 'head', 'arms', 'body_red', 'tarp', 'wood', 'stone', 'roof']);
+    const shadowParts = new Set([
+      'shirt',
+      'sleeve_l',
+      'sleeve_r',
+      'pants',
+      'vest',
+      'uniform',
+      'suit',
+      'head',
+      'arms',
+      'shoes',
+      'boots',
+    ]);
     const cloned = SkeletonUtils.clone(gltf.scene);
     cloned.traverse((obj) => {
       if ((obj as THREE.Mesh).isMesh) {
@@ -58,13 +86,14 @@ export class AssetLoader {
 
     const mixer = new THREE.AnimationMixer(cloned);
     const actions: Partial<Record<CharacterAnimState, THREE.AnimationAction>> = {};
-    const names: CharacterAnimState[] = ['idle', 'walk', 'run', 'jump', 'attack'];
+    const names: CharacterAnimState[] = ['idle', 'walk', 'run', 'jump', 'ride', 'punch1', 'punch2', 'kick', 'attack'];
+    const onceClips = new Set<CharacterAnimState>(['jump', 'punch1', 'punch2', 'kick', 'attack']);
 
     for (const clipName of names) {
       const clip = THREE.AnimationClip.findByName(gltf.animations, clipName);
       if (clip) {
         const action = mixer.clipAction(clip);
-        if (clipName === 'attack' || clipName === 'jump') {
+        if (onceClips.has(clipName)) {
           action.setLoop(THREE.LoopOnce, 1);
           action.clampWhenFinished = true;
         }
@@ -88,21 +117,31 @@ export class AssetLoader {
     };
   }
 
-  public setActorAnimation(actor: AnimatedActor, state: CharacterAnimState, speedScale = 1): void {
-    const target = actor.actions[state] ?? actor.actions.idle;
+  public setActorAnimation(
+    actor: AnimatedActor,
+    state: CharacterAnimState,
+    speedScale = 1,
+    forceRestart = false,
+  ): void {
+    const resolvedState: CharacterAnimState = actor.actions[state]
+      ? state
+      : (state === 'punch1' || state === 'punch2' || state === 'kick') && actor.actions.attack
+        ? 'attack'
+        : 'idle';
+    const target = actor.actions[resolvedState] ?? actor.actions.idle;
     if (!target) return;
     target.timeScale = speedScale;
-    if (actor.currentAnim === state) return;
+    if (actor.currentAnim === resolvedState && !forceRestart) return;
 
     const prev = actor.currentAnim ? actor.actions[actor.currentAnim] : null;
     target.reset().play();
     if (prev && prev !== target) {
-      prev.crossFadeTo(target, 0.16, false);
+      prev.crossFadeTo(target, 0.14, false);
     }
-    actor.currentAnim = state;
+    actor.currentAnim = resolvedState;
   }
 
-  public spawnProp(key: PropModelKey): THREE.Object3D {
+  public spawnProp(key: PropModelKey, materialOverrides?: Record<string, string>): THREE.Object3D {
     const gltf = this.cache.get(key);
     if (!gltf) {
       const box = new THREE.Mesh(
@@ -114,11 +153,36 @@ export class AssetLoader {
       box.receiveShadow = true;
       return box;
     }
+    const shadowSkip = new Set([
+      'glass',
+      'eyes',
+      'headlight',
+      'taillight',
+      'lantern',
+      'glow',
+      'glow_white',
+      'glow_red',
+      'rims',
+      'metal',
+      'trim',
+      'bamboo',
+      'cushion',
+      'plate',
+    ]);
     const clone = gltf.scene.clone(true);
     clone.traverse((obj) => {
       if ((obj as THREE.Mesh).isMesh) {
-        obj.castShadow = true;
-        obj.receiveShadow = true;
+        const mesh = obj as THREE.Mesh;
+        mesh.castShadow = !shadowSkip.has(mesh.name);
+        mesh.receiveShadow = true;
+        if (materialOverrides && mesh.material instanceof THREE.MeshStandardMaterial) {
+          const overrideHex = materialOverrides[mesh.name] ?? materialOverrides[mesh.material.name];
+          if (overrideHex) {
+            const matCopy = mesh.material.clone();
+            matCopy.color.set(overrideHex);
+            mesh.material = matCopy;
+          }
+        }
       }
     });
     return clone;

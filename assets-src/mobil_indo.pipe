@@ -1,0 +1,39 @@
+# Mobil Niaga / MPV Klasik Indonesia (~4.1m panjang Y, ~1.72m lebar X, hadap -Y)
+flat()
+
+# 4 ban + velg alloy
+_wheel_pos = [(-0.78, -1.25), (0.78, -1.25), (-0.78, 1.25), (0.78, 1.25)]
+_tyres = join([torus(0.28, 0.075, segs=18, rings=8, axis=x) | move(wx, wy, 0.355) for (wx, wy) in _wheel_pos])
+tyres = _tyres | mat("rubber", color="#18191d", roughness=0.86)
+
+_rims = join([cyl(0.19, 0.14, axis=x, segs=12, at=(wx, wy, 0.355)) for (wx, wy) in _wheel_pos])
+rims = _rims | mat("aluminum", color="#c2c7cf", metallic=0.82, roughness=0.3)
+
+# Bodi utama mobil MPV abu-perak metalik + kabin meruncing
+_lower_body = box(1.70, 4.05, 0.62, z0=0.30) | bevel(all, 0.08, segs=2)
+_cabin = loft([
+  [(-0.78, -0.78, 0.90), (0.78, -0.78, 0.90), (0.78, 1.88, 0.90), (-0.78, 1.88, 0.90)],
+  [(-0.68, -0.35, 1.48), (0.68, -0.35, 1.48), (0.68, 1.65, 1.48), (-0.68, 1.65, 1.48)]
+])
+body = join(_lower_body, _cabin) | mat("car_paint", color="#7b8b9c", metallic=0.45, roughness=0.28, clearcoat=0.85)
+
+# Kaca jendela gelap + kaca depan miring bebas z-fighting
+_windshield = box(1.36, 0.54, 0.08) | rot(54, 0, 0) | move(0, -0.60, 1.21)
+_side_glass = box(1.52, 1.84, 0.42, z0=0.98) | move(0, 0.65, 0)
+_rear_glass = box(1.24, 0.16, 0.38) | rot(-21, 0, 0) | move(0, 1.79, 1.21)
+glass = join(_windshield, _side_glass, _rear_glass) | mat("glass", color="#1a222d", roughness=0.14, metallic=0.4)
+
+# Bumper hitam depan-belakang + spion
+_bumpers = join(
+  box(1.72, 0.24, 0.24, z0=0.24) | move(0, -2.02, 0) | bevel(all, 0.04),
+  box(1.72, 0.22, 0.24, z0=0.24) | move(0, 2.02, 0) | bevel(all, 0.04),
+  [box(0.16, 0.10, 0.10, at=(sx, -0.68, 1.00)) | bevel(all, 0.02) for sx in (-0.84, 0.84)]
+)
+trim = _bumpers | mat("plastic", color="#202226", roughness=0.72)
+
+# Lampu depan & belakang
+_headlights = join([box(0.28, 0.10, 0.16, at=(sx, -2.02, 0.68)) for sx in (-0.58, 0.58)])
+headlight = _headlights | mat("glow_white", color="#fff7dd", emissive="#ffe5a3", emission_strength=0.8)
+
+_taillights = join([box(0.26, 0.08, 0.18, at=(sx, 2.02, 0.70)) for sx in (-0.60, 0.60)])
+taillight = _taillights | mat("glow_red", color="#b81d1d", emissive="#8f1414", emission_strength=0.6)

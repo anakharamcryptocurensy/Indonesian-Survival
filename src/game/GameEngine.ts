@@ -6,6 +6,7 @@ import { InputController } from './InputController.ts';
 import { buildSoloWorld, type SoloWorldRefs } from './SoloWorld.ts';
 import type {
   AnimatedActor,
+  CharacterAnimState,
   CitizenEntity,
   ColliderBox,
   EnemyEntity,
@@ -42,11 +43,14 @@ export class GameEngine {
   private enemies: EnemyEntity[] = [];
   private citizens: CitizenEntity[] = [];
   private vehicles: VehicleEntity[] = [];
+  private impactFlashes: Array<{ mesh: THREE.Mesh; timer: number; maxTime: number }> = [];
 
   private paused = true;
   private hitStopTimer = 0;
   private oknumSpawnTimer = 0;
   private elapsedTime = 0;
+  private comboStep = 0;
+  private activeAttackClip: CharacterAnimState = 'punch1';
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -60,9 +64,9 @@ export class GameEngine {
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x9bc4e2);
-    this.scene.fog = new THREE.FogExp2(0xc8d8e4, 0.0052);
+    this.scene.fog = new THREE.FogExp2(0xc8d8e4, 0.0046);
 
-    this.camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.15, 210);
+    this.camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.15, 380);
 
     // Warm Javanese afternoon sky & sun (lean lighting budget for smooth mobile & web FPS)
     this.scene.add(new THREE.HemisphereLight(0xd9eeff, 0x6b5c47, 1.35));
@@ -604,10 +608,11 @@ export class GameEngine {
       this.handleInteract(nearbyInteract);
     }
 
-    // Update Citizens & Enemies
+    // Update Citizens, Enemies & Impact Rings
     this.updateCitizens(dt);
     this.updateEnemies(dt);
     this.updateWantedSystem(dt);
+    this.updateImpactFlashes(realDt);
 
     // Sync visuals, shadow frustum & beacon
     this.syncPlayerMesh();
@@ -617,7 +622,7 @@ export class GameEngine {
     this.sunLight.target.position.set(this.player.x, 0, this.player.z);
 
     const targetPos = this.getMissionTargetPos();
-    this.world.beaconRing.position.set(targetPos.x, 0.08, targetPos.z);
+    this.world.beaconRing.position.set(targetPos.x, 0.155, targetPos.z);
     this.world.beaconBeam.position.set(targetPos.x, 5.5, targetPos.z);
     const pulse = 1 + Math.sin(this.elapsedTime * 4) * 0.14;
     this.world.beaconRing.scale.set(pulse, pulse, 1);
@@ -675,25 +680,36 @@ export class GameEngine {
       this.player.attackTimer = 0;
     }
 
-    // Combat inputs
+    // Combat inputs: alternating punch1/punch2 combo + heavy kick
     if (this.player.dodgeTimer <= 0 && this.player.attackTimer <= 0) {
+      const fwdX = Math.sin(this.player.rotY);
+      const fwdZ = Math.cos(this.player.rotY);
       if (snap.heavyPressed && this.player.stamina >= 16) {
         this.player.stamina -= 16;
         this.player.attackKind = 'heavy';
-        this.player.attackTimer = 0.44;
+        this.activeAttackClip = 'kick';
+        this.player.attackTimer = 0.5;
         this.player.attackHitApplied = false;
+        this.player.vx += fwdX * 4.0;
+        this.player.vz += fwdZ * 4.0;
+        this.assets.setActorAnimation(this.playerActor, 'kick', 1.15, true);
         this.audio.playPunch(true);
       } else if (snap.attackPressed) {
         this.player.attackKind = 'light';
-        this.player.attackTimer = 0.28;
+        this.activeAttackClip = this.comboStep % 2 === 0 ? 'punch1' : 'punch2';
+        this.comboStep = (this.comboStep + 1) % 2;
+        this.player.attackTimer = 0.34;
         this.player.attackHitApplied = false;
+        this.player.vx += fwdX * 2.6;
+        this.player.vz += fwdZ * 2.6;
+        this.assets.setActorAnimation(this.playerActor, this.activeAttackClip, 1.28, true);
         this.audio.playPunch(false);
       }
     }
 
     if (this.player.attackTimer > 0) {
       this.player.attackTimer -= dt;
-      if (!this.player.attackHitApplied && this.player.attackTimer < (this.player.attackKind === 'heavy' ? 0.26 : 0.16)) {
+      if (!this.player.attackHitApplied && this.player.attackTimer < (this.player.attackKind === 'heavy' ? 0.28 : 0.19)) {
         this.player.attackHitApplied = true;
         this.performPlayerHit(this.player.attackKind === 'heavy');
       }
@@ -725,9 +741,9 @@ export class GameEngine {
       this.player.vz = dirZ * 12.2;
       this.assets.setActorAnimation(this.playerActor, 'jump', 1.4);
     } else if (this.player.attackTimer > 0) {
-      this.player.vx *= Math.exp(-12 * dt);
-      this.player.vz *= Math.exp(-12 * dt);
-      this.assets.setActorAnimation(this.playerActor, 'attack', this.player.attackKind === 'heavy' ? 1.0 : 1.45);
+      this.player.vx *= Math.exp(-10 * dt);
+      this.player.vz *= Math.exp(-10 * dt);
+      this.assets.setActorAnimation(this.playerActor, this.activeAttackClip, this.player.attackKind === 'heavy' ? 1.15 : 1.28);
     } else if (inputMag > 0.05) {
       const canSprint = snap.sprint && this.player.stamina > 4;
       if (canSprint) {
@@ -797,12 +813,12 @@ export class GameEngine {
     moto.mesh.rotation.z = -steerInput * Math.min(1, Math.abs(moto.speed) / 10) * 0.18;
 
     this.player.x = moto.x;
-    this.player.y = 0.48;
+    this.player.y = 0;
     this.player.z = moto.z;
     this.player.rotY = moto.rotY;
     this.player.vx = vx;
     this.player.vz = vz;
-    this.assets.setActorAnimation(this.playerActor, 'idle');
+    this.assets.setActorAnimation(this.playerActor, 'ride', 0.85 + Math.min(1.15, Math.abs(moto.speed) / 14));
   }
 
   private performPlayerHit(heavy: boolean): void {
@@ -825,6 +841,7 @@ export class GameEngine {
         const nx = dist > 0.01 ? dx / dist : fwdX;
         const nz = dist > 0.01 ? dz / dist : fwdZ;
         this.damageEnemy(e, dmg, nx * kb, nz * kb);
+        this.spawnImpactFlash(e.x, 1.15, e.z, heavy);
         landed = true;
       }
     }
@@ -994,7 +1011,7 @@ export class GameEngine {
           const s = 0.5 + (1 - e.telegraphTimer / 0.85) * 0.6;
           e.telegraphMesh.scale.set(s, s, 1);
         }
-        this.assets.setActorAnimation(e.actor, 'attack', 0.8);
+        this.assets.setActorAnimation(e.actor, 'kick', 0.85);
         if (e.telegraphTimer <= 0) {
           if (e.telegraphMesh) e.telegraphMesh.visible = false;
           this.cameraRig.addTrauma(0.55);
@@ -1015,16 +1032,21 @@ export class GameEngine {
           e.z += nz * spd * dt;
           this.assets.setActorAnimation(e.actor, 'run', 1.15);
         } else {
-          this.assets.setActorAnimation(e.actor, 'idle');
+          const strikeWindow = e.kind === 'boss' ? 0.65 : 0.8;
           if (e.attackCooldown <= 0) {
             if (e.kind === 'boss' && e.hp < e.maxHp * 0.5 && Math.random() < 0.55) {
               e.telegraphTimer = 0.85;
+              this.assets.setActorAnimation(e.actor, 'kick', 0.85, true);
               this.hud.showToast('Juragan Kartono bersiap menghantam tanah! Menjauh / Hindar (Spasi)!');
             } else {
               e.attackCooldown = e.kind === 'boss' ? 1.15 : 1.3;
-              this.assets.setActorAnimation(e.actor, 'attack', 1.25);
+              const strikeClips: CharacterAnimState[] = ['punch1', 'punch2', 'kick'];
+              const chosen = strikeClips[Math.floor(Math.random() * strikeClips.length)];
+              this.assets.setActorAnimation(e.actor, chosen, 1.18, true);
               this.damagePlayer(e.damage, dx, dz);
             }
+          } else if (e.attackCooldown < strikeWindow) {
+            this.assets.setActorAnimation(e.actor, 'idle');
           }
         }
       } else {
@@ -1331,6 +1353,47 @@ export class GameEngine {
   private syncPlayerMesh(): void {
     this.playerActor.root.position.set(this.player.x, this.player.y, this.player.z);
     this.playerActor.root.rotation.y = this.player.rotY;
+    if (this.player.inVehicleId) {
+      const moto = this.vehicles.find((v) => v.id === this.player.inVehicleId);
+      this.playerActor.root.rotation.z = moto ? moto.mesh.rotation.z : 0;
+    } else {
+      this.playerActor.root.rotation.z = 0;
+    }
+  }
+
+  private spawnImpactFlash(x: number, y: number, z: number, heavy: boolean): void {
+    const geo = new THREE.RingGeometry(0.18, heavy ? 0.45 : 0.32, 16);
+    const mat = new THREE.MeshBasicMaterial({
+      color: heavy ? 0xff7b2f : 0xffd560,
+      transparent: true,
+      opacity: 0.92,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(x, y, z);
+    mesh.lookAt(this.camera.position);
+    this.scene.add(mesh);
+    this.impactFlashes.push({ mesh, timer: 0, maxTime: heavy ? 0.24 : 0.18 });
+  }
+
+  private updateImpactFlashes(dt: number): void {
+    for (let i = this.impactFlashes.length - 1; i >= 0; i--) {
+      const fx = this.impactFlashes[i];
+      fx.timer += dt;
+      const p = fx.timer / fx.maxTime;
+      if (p >= 1) {
+        this.scene.remove(fx.mesh);
+        fx.mesh.geometry.dispose();
+        (fx.mesh.material as THREE.Material).dispose();
+        this.impactFlashes.splice(i, 1);
+      } else {
+        const s = 1 + p * 2.4;
+        fx.mesh.scale.setScalar(s);
+        fx.mesh.lookAt(this.camera.position);
+        (fx.mesh.material as THREE.MeshBasicMaterial).opacity = (1 - p) * 0.92;
+      }
+    }
   }
 }
 

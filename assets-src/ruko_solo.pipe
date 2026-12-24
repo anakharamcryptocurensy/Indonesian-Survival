@@ -1,0 +1,53 @@
+# Ruko Jawa 2 Lantai Khas Jl. Slamet Riyadi Solo (~11m x 9m, menghadap -Y)
+flat()
+
+# Plint teras depan + badan utama 2 lantai
+_plint = box(11.2, 9.6, 0.28, z0=0) | move(0, -0.3, 0)
+_walls_body = join(
+  box(10.6, 7.8, 6.5, z0=0.28) | move(0, 0.6, 0),
+  box(11.0, 8.2, 0.26, z0=3.45) | move(0, 0.5, 0),
+  box(11.0, 8.2, 0.24, z0=6.62) | move(0, 0.5, 0)
+)
+walls = join(_plint, _walls_body) | mat("stucco", color="#e6dac2", roughness=0.88)
+
+# Pilar serambi depan + balok lengkung teras
+_pillars = join(
+  [box(0.46, 0.46, 3.25, z0=0.28) | move(px, -4.45, 0) for px in (-4.8, -1.8, 1.8, 4.8)],
+  [box(0.62, 0.62, 0.22, z0=0.28) | move(px, -4.45, 0) for px in (-4.8, -1.8, 1.8, 4.8)],
+  box(10.6, 0.55, 0.34, z0=3.35) | move(0, -4.45, 0)
+)
+trim = _pillars | mat("stucco_trim", color="#c7b596", roughness=0.82)
+
+# Kanopi kain berlekuk teras lantai 1 + kanopi jendela lantai 2
+_awning = join(
+  box(10.2, 1.7, 0.14) | rot(18, 0, 0) | move(0, -4.25, 3.05),
+  [box(2.2, 0.75, 0.10) | rot(16, 0, 0) | move(wx, -3.65, 5.75) for wx in (-3.2, 0.0, 3.2)]
+)
+awning = _awning | mat("canvas", color="#b23b2a", roughness=0.85)
+
+# Rolling door toko, pintu kayu, jendela krepyak lantai 2, unit AC
+_wood = join(
+  [box(1.55, 0.16, 1.50, z0=4.2) | move(wx, -3.32, 0) for wx in (-3.2, 0.0, 3.2)],
+  box(1.45, 0.18, 2.35, z0=0.28) | move(-3.2, -3.33, 0),
+  [box(2.3, 0.16, 2.4, z0=0.28) | move(sx, -3.32, 0) for sx in (0.3, 3.2)]
+)
+wood = _wood | mat("wood", color="#5a3820", roughness=0.72)
+
+_glass = join(
+  [box(1.20, 0.08, 1.15, z0=4.38) | move(wx, -3.38, 0) for wx in (-3.2, 0.0, 3.2)],
+  box(1.05, 0.08, 0.90, z0=1.55) | move(-3.2, -3.40, 0)
+)
+glass = _glass | mat("glass", color="#223647", roughness=0.14, metallic=0.35)
+
+# Atap Limasan genteng terakota + nok + kaso kayu
+_roof = join(
+  loft([
+    [(-6.0, -5.0, 6.82), (6.0, -5.0, 6.82), (6.0, 5.0, 6.82), (-6.0, 5.0, 6.82)],
+    [(-2.4, -0.45, 8.95), (2.4, -0.45, 8.95), (2.4, 0.45, 8.95), (-2.4, 0.45, 8.95)]
+  ]),
+  box(5.1, 0.30, 0.28, z0=8.95)
+)
+roof = _roof | mat("clay", color="#9c4228", roughness=0.84)
+
+_ac_unit = box(0.75, 0.34, 0.52, z0=4.15) | move(4.5, -3.48, 0)
+metal = _ac_unit | mat("metal", color="#cfd3d8", roughness=0.45, metallic=0.2)

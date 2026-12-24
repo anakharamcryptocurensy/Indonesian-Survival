@@ -1,6 +1,6 @@
 import type * as THREE from 'three';
 
-export type CharacterAnimState = 'idle' | 'walk' | 'run' | 'jump' | 'attack';
+export type CharacterAnimState = 'idle' | 'walk' | 'run' | 'jump' | 'ride' | 'punch1' | 'punch2' | 'kick' | 'attack';
 
 export type EnemyKind = 'preman' | 'oknum' | 'boss';
 

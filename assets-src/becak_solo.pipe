@@ -1,0 +1,43 @@
+# Becak Khas Kota Solo (~1.95m panjang Y, ~1.2m lebar X, hadap -Y)
+flat()
+
+# 2 roda depan (penumpang) + 1 roda belakang (pengayuh)
+_wheels = join(
+  torus(0.28, 0.036, segs=20, rings=8, axis=x) | move(-0.54, -0.38, 0.31),
+  torus(0.28, 0.036, segs=20, rings=8, axis=x) | move(0.54, -0.38, 0.31),
+  torus(0.28, 0.036, segs=20, rings=8, axis=x) | move(0.0, 0.66, 0.31)
+)
+tyres = _wheels | mat("rubber", color="#18191c", roughness=0.86)
+
+_rims = join(
+  cyl(0.21, 0.03, axis=x, segs=12, at=(-0.54, -0.38, 0.31)),
+  cyl(0.21, 0.03, axis=x, segs=12, at=(0.54, -0.38, 0.31)),
+  cyl(0.21, 0.03, axis=x, segs=12, at=(0.0, 0.66, 0.31)),
+  cyl(0.025, 0.45, segs=8) | rot(-12, 0, 0) | move(0.0, 0.56, 0.66),
+  box(0.56, 0.035, 0.035, at=(0, 0.30, 1.05))
+)
+metal = _rims | mat("steel", color="#c6cbd1", metallic=0.78, roughness=0.32)
+
+# Rangka kabin & bak hijau khas becak Solo
+_chassis = join(
+  box(0.88, 0.72, 0.36, z0=0.36) | move(0, -0.34, 0) | bevel(all, 0.03),
+  box(0.10, 0.90, 0.10, z0=0.34) | move(0, 0.25, 0),
+  [box(0.08, 0.42, 0.45, z0=0.66) | move(sx, -0.38, 0) for sx in (-0.42, 0.42)],
+  box(0.92, 0.12, 0.52, z0=0.68) | move(0, 0.02, 0)
+)
+body_green = _chassis | mat("paint_green", color="#1e6645", metallic=0.2, roughness=0.45)
+
+# Jok penumpang merah + sadel pengemudi
+_seats = join(
+  box(0.76, 0.46, 0.14, z0=0.68) | move(0, -0.26, 0) | bevel(all, 0.03),
+  box(0.76, 0.14, 0.44) | rot(-10, 0, 0) | move(0, 0.04, 0.96) | bevel(all, 0.02),
+  box(0.22, 0.26, 0.09, z0=0.88) | move(0, 0.58, 0) | bevel(all, 0.02)
+)
+cushion = _seats | mat("vinyl", color="#9c2426", roughness=0.55)
+
+# Tenda kanopi lipat krem di atas kabin penumpang
+_canopy = join(
+  [cyl(0.018, 0.72, segs=8) | rot(10, 0, 0) | move(sx, -0.08, 1.24) for sx in (-0.42, 0.42)],
+  box(0.96, 0.85, 0.10) | bevel(all, 0.03) | rot(6, 0, 0) | move(0, -0.22, 1.56)
+)
+canopy = _canopy | mat("canvas", color="#ebe0cb", roughness=0.82)

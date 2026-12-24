@@ -1,35 +1,91 @@
-# Preman Pasar Solo (kaos hitam tanpa lengan, ikat kepala merah, celana gelap)
-clips("idle", "walk", "run", "attack")
-smooth(50)
-rig = skeleton("biped", 1.78, names="humanoid", root=true,
-  arm_l=(0.19, 0.0, 1.42), forearm_l=(0.25, 0.0, 1.16), hand_l=(0.29, -0.01, 0.91), fingers_l=(0.31, -0.02, 0.82))
-p = cycle(rig, clip)
+# Preman Pasar Solo (kaos hitam tanpa lengan berotot, ikat kepala merah, celana gelap)
+clips("idle", "walk", "run", punch1=0.45, punch2=0.50, kick=0.60, once=["punch1", "punch2", "kick"])
+smooth(60)
+rig = skeleton("biped", 1.76, names="humanoid", root=true,
+  shoulder_l=(0.065, 0.0, 1.44), arm_l=(0.175, 0.0, 1.43), forearm_l=(0.24, 0.02, 1.15), hand_l=(0.265, -0.02, 0.90), fingers_l=(0.275, -0.03, 0.81))
+
+def p_punch1() = pose(rig,
+  move=(0, -0.13*keys(t,[(0,0),(0.19,1),(0.45,0)]), -0.03*keys(t,[(0,0),(0.19,1),(0.45,0)])),
+  hips=(0, 0, -14*keys(t,[(0,0),(0.19,1),(0.45,0)])),
+  spine=(-8*keys(t,[(0,0),(0.19,1),(0.45,0)]), 0, -16*keys(t,[(0,0),(0.19,1),(0.45,0)])),
+  chest=(-6*keys(t,[(0,0),(0.19,1),(0.45,0)]), 0, -12*keys(t,[(0,0),(0.19,1),(0.45,0)])),
+  head=(8*keys(t,[(0,0),(0.19,1),(0.45,0)]), 0, 18*keys(t,[(0,0),(0.19,1),(0.45,0)])),
+  arm_l=(keys(t,[(0,8),(0.19,-64),(0.45,-10)]), -6, 0),
+  forearm_l=keys(t,[(0,70),(0.19,8),(0.45,45)]),
+  arm_r=(keys(t,[(0,-18),(0.19,18),(0.45,-16)]), 10, 0),
+  forearm_r=82,
+  thigh_l=(-18*keys(t,[(0,0),(0.19,1),(0.45,0)]), 0, 0),
+  shin_l=-20*keys(t,[(0,0),(0.19,1),(0.45,0)]),
+  thigh_r=(16*keys(t,[(0,0),(0.19,1),(0.45,0)]), 0, 0),
+  shin_r=-12*keys(t,[(0,0),(0.19,1),(0.45,0)])
+)
+
+def p_punch2() = pose(rig,
+  move=(0, -0.16*keys(t,[(0,0),(0.22,1),(0.50,0)]), -0.04*keys(t,[(0,0),(0.22,1),(0.50,0)])),
+  hips=(0, 0, 15*keys(t,[(0,0),(0.22,1),(0.50,0)])),
+  spine=(-10*keys(t,[(0,0),(0.22,1),(0.50,0)]), 0, 18*keys(t,[(0,0),(0.22,1),(0.50,0)])),
+  chest=(-6*keys(t,[(0,0),(0.22,1),(0.50,0)]), 0, 14*keys(t,[(0,0),(0.22,1),(0.50,0)])),
+  head=(8*keys(t,[(0,0),(0.22,1),(0.50,0)]), 0, -20*keys(t,[(0,0),(0.22,1),(0.50,0)])),
+  arm_r=(keys(t,[(0,10),(0.22,-66),(0.50,-12)]), 6, 0),
+  forearm_r=keys(t,[(0,74),(0.22,6),(0.50,48)]),
+  arm_l=(keys(t,[(0,-20),(0.22,18),(0.50,-16)]), -10, 0),
+  forearm_l=82,
+  thigh_r=(-20*keys(t,[(0,0),(0.22,1),(0.50,0)]), 0, 0),
+  shin_r=-22*keys(t,[(0,0),(0.22,1),(0.50,0)]),
+  thigh_l=(16*keys(t,[(0,0),(0.22,1),(0.50,0)]), 0, 0),
+  shin_l=-12*keys(t,[(0,0),(0.22,1),(0.50,0)])
+)
+
+def p_kick() = pose(rig,
+  move=(0, -0.10*keys(t,[(0,0),(0.28,1),(0.60,0)]), -0.02*keys(t,[(0,0),(0.28,1),(0.60,0)])),
+  hips=(0, 8*keys(t,[(0,0),(0.28,1),(0.60,0)]), 30*keys(t,[(0,0),(0.28,1),(0.60,0)])),
+  spine=(14*keys(t,[(0,0),(0.28,1),(0.60,0)]), 0, 12*keys(t,[(0,0),(0.28,1),(0.60,0)])),
+  chest=(8*keys(t,[(0,0),(0.28,1),(0.60,0)]), 0, 10*keys(t,[(0,0),(0.28,1),(0.60,0)])),
+  head=(-14*keys(t,[(0,0),(0.28,1),(0.60,0)]), 0, -20*keys(t,[(0,0),(0.28,1),(0.60,0)])),
+  thigh_r=(keys(t,[(0,-10),(0.14,-70),(0.28,-96),(0.46,-44),(0.60,0)]), -10*keys(t,[(0,0),(0.28,1),(0.60,0)]), 0),
+  shin_r=keys(t,[(0,-15),(0.14,-80),(0.28,-6),(0.46,-45),(0.60,0)]),
+  foot_r=20*keys(t,[(0,0),(0.28,1),(0.60,0)]),
+  thigh_l=(10*keys(t,[(0,0),(0.28,1),(0.60,0)]), 0, 0),
+  shin_l=-14*keys(t,[(0,0),(0.28,1),(0.60,0)]),
+  arm_l=(-36*keys(t,[(0,0),(0.28,1),(0.60,0)]), -16, 0),
+  forearm_l=85,
+  arm_r=(-22*keys(t,[(0,0),(0.28,1),(0.60,0)]), 18, 0),
+  forearm_r=78
+)
+
+p = p_punch1() if clip=="punch1" else (p_punch2() if clip=="punch2" else (p_kick() if clip=="kick" else cycle(rig, clip)))
 
 def both(m) = m | mirror(x)
-def limb(a, b, r0, r1) = tube([a, b], [r0, r1], segs=10) | add(sphere(r0, segs=10, rings=6, at=a))
+def ell(rx, ry) = [(rx*cos(radians(a)), ry*sin(radians(a))) for a in range(0, 360, 22.5)]
+def limb(a, b, c, r) = tube(resample(spline([a, b, c], 4), 8), [r[0] + (r[1]-r[0])*i/8 for i in range(9)], segs=12) | add(sphere(r[0], segs=12, rings=6, at=a)) | add(sphere(r[1]*1.02, segs=12, rings=6, at=c))
 
-_torso = loft([
-  [(0.16*cos(2*pi*i/16), 0.11*sin(2*pi*i/16), 0.90) for i in range(16)],
-  [(0.19*cos(2*pi*i/16), 0.12*sin(2*pi*i/16), 1.14) for i in range(16)],
-  [(0.22*cos(2*pi*i/16), 0.13*sin(2*pi*i/16), 1.42) for i in range(16)],
-  [(0.09*cos(2*pi*i/16), 0.08*sin(2*pi*i/16), 1.50) for i in range(16)]
-])
-_arms = both(limb((0.18, 0.0, 1.42), (0.29, -0.01, 0.91), 0.062, 0.040))
-_hand = both(sphere(0.046, segs=10, rings=6, at=(0.295, -0.015, 0.87)))
-_hips = revolve([(0, 0.84), (0.17, 0.86), (0.18, 1.00), (0, 1.00)], segs=14) | scale(1, 0.70, 1)
-_thigh = both(limb((0.095, 0, 0.92), (0.095, 0, 0.50), 0.084, 0.062))
-_shin = both(limb((0.095, 0, 0.50), (0.095, 0.01, 0.09), 0.060, 0.044))
-_shoe = both(box(0.10, 0.23, 0.08, z0=0) | bevel(all, 0.02) | move(0.095, -0.04, 0))
-_neck = cyl(0.055, 0.11, z0=1.48, segs=10)
-_head = sphere(0.12, segs=16, rings=12) | scale(0.94, 1.0, 1.08) | move(0, -0.005, 1.67)
-_headband = torus(0.118, 0.022, segs=16, rings=6) | scale(0.96, 1.04, 1.0) | move(0, 0, 1.72)
-_eyes = both(sphere(0.014, segs=8, rings=6, at=(0.04, -0.11, 1.68)))
+_torso = loft([(0.95, ell(0.165, 0.105)), (1.06, ell(0.16, 0.102)), (1.20, ell(0.175, 0.112)), (1.36, ell(0.205, 0.122)), (1.46, ell(0.19, 0.11)), (1.51, ell(0.12, 0.08)), (1.53, ell(0.075, 0.058))], segs=16) | add(torus(0.062, 0.011, segs=16, rings=6, at=(0, 0, 1.522)))
+_arm_l = tube(resample(spline([(0.165, 0.0, 1.43), (0.24, 0.02, 1.15), (0.265, -0.02, 0.90)], 4), 8), [0.056, 0.054, 0.051, 0.048, 0.046, 0.043, 0.039, 0.036, 0.034], segs=12) | add(sphere(0.057, segs=12, rings=6, at=(0.165, 0.0, 1.43)))
+_arm_r = tube(resample(spline([(-0.165, 0.0, 1.43), (-0.24, 0.02, 1.15), (-0.265, -0.02, 0.90)], 4), 8), [0.056, 0.054, 0.051, 0.048, 0.046, 0.043, 0.039, 0.036, 0.034], segs=12) | add(sphere(0.057, segs=12, rings=6, at=(-0.165, 0.0, 1.43)))
+_hips = loft([(0.79, ell(0.085, 0.068)), (0.86, ell(0.168, 0.112)), (0.945, ell(0.166, 0.108))], segs=16)
+_legs = both(limb((0.098, 0, 0.89), (0.106, -0.012, 0.51), (0.104, 0.02, 0.095), (0.088, 0.052)))
+_belt = torus(0.172, 0.017, segs=18, rings=6) | scale(1, 0.68, 1) | move(0, 0, 0.945)
 
-vest = _torso | remesh(0.032) | bind(p) | mat("leather", color="#1f1f24", roughness=0.6)
-arms = _arms | bind(p) | mat("skin", color="#a36a48", roughness=0.65)
-hands = _hand | bind(p, ["hand_l", "hand_r"]) | mat("skin", color="#a36a48", roughness=0.65)
-pants = join(_hips, _thigh, _shin) | remesh(0.032) | bind(p) | mat("fabric", color="#2d2622", roughness=0.9)
-shoes = _shoe | bind(p, ["foot_l", "toes_l", "foot_r", "toes_r"]) | mat("leather", color="#171514", roughness=0.6)
-head = join(_neck, _head) | bind(p, ["neck", "head"]) | mat("skin", color="#a36a48", roughness=0.6)
-headband = _headband | bind(p, "head") | mat("fabric", color="#9e1b1e", roughness=0.8)
-eyes = _eyes | bind(p, "head") | mat("eye", color="#111111", roughness=0.15)
+_hand = sphere(0.036, segs=10, rings=6) | add(sphere(0.040, segs=10, rings=6) | scale(0.55, 0.88, 1.0) | move(0, 0, -0.038)) | add(sphere(0.034, segs=10, rings=6) | scale(0.48, 0.82, 1.0) | move(0, 0.004, -0.082)) | move(0.265, -0.02, 0.90)
+_neck = cyl(0.054, 0.11, z0=1.49, segs=12)
+_head = sphere(0.108, segs=18, rings=12) | scale(0.88, 0.96, 1.1) | add(sphere(0.075, segs=14, rings=8, at=(0, -0.032, -0.055)) | scale(1.12, 1, 0.94)) | add(sphere(0.014, segs=8, rings=6, at=(0, -0.104, -0.012)) | scale(1, 1, 1.15)) | add(sphere(0.021, segs=8, rings=6, at=[(s*0.092, 0, -0.005) for s in (-1, 1)]) | scale(0.45, 1, 1)) | move(0, 0, 1.67)
+_hair = sphere(0.113, segs=16, rings=10) | scale(0.92, 1.02, 1.02) | move(0, 0.012, 1.692) | cut(box(0.4, 0.24, 0.22, at=(0, -0.155, 1.615)))
+_headband = torus(0.105, 0.018, segs=18, rings=6) | scale(0.92, 1.02, 1.15) | rot(8, 0, 0) | move(0, 0.004, 1.715)
+_eyes = both(sphere(0.012, segs=8, rings=6, at=(0.037, -0.092, 1.678)))
+_brows = both(sphere(0.016, segs=8, rings=6) | scale(1.5, 0.4, 0.32) | rot(0, -12, 0) | move(0.038, -0.094, 1.703))
+
+def ssec(rx, h) = [(rx*cos(radians(a)), h*0.5*(1+sin(radians(a)))) for a in range(0, 360, 30)]
+def place(m, s) = m | rot(90, 0, 0) | move(s*0.105, 0.09, 0.018)
+_upper = loft([(0, ssec(0.032, 0.088)), (0.04, ssec(0.046, 0.11)), (0.14, ssec(0.050, 0.085)), (0.24, ssec(0.045, 0.050)), (0.27, ssec(0.025, 0.034))], segs=12)
+
+vest = _torso | bind(p, ["hips", "spine", "chest"]) | mat("leather", color="#1f1f24", roughness=0.62)
+arms = join(_arm_l, _arm_r) | bind(p, ["arm_l", "arm_r", "forearm_l", "forearm_r"]) | mat("skin", color="#a36a48", roughness=0.6)
+hands = both(_hand) | bind(p, ["hand_l", "hand_r"]) | mat("skin", color="#a36a48", roughness=0.6)
+pants = join(_hips, _legs) | bind(p) | mat("fabric", color="#2d2622", roughness=0.88)
+belt = _belt | bind(p, ["spine", "hips"]) | mat("leather", color="#181513", roughness=0.45)
+shoes = join(place(_upper, 1), place(_upper, -1)) | bind(p, ["foot_l", "toes_l", "foot_r", "toes_r"]) | mat("leather", color="#171514", roughness=0.58)
+head = join(_neck, _head) | bind(p, ["neck", "head"]) | mat("skin", color="#a36a48", roughness=0.58)
+hair = _hair | bind(p, "head") | mat("hair", color="#181412", roughness=0.72)
+headband = _headband | bind(p, "head") | mat("fabric", color="#a31c20", roughness=0.78)
+eyes = _eyes | bind(p, "head") | mat("eye", color="#0f0e0d", roughness=0.1)
+brows = _brows | bind(p, "head") | mat("hair", color="#181412", roughness=0.72)
