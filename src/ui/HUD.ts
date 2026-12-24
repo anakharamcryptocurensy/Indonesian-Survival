@@ -123,6 +123,11 @@ export class GameHUD {
   private minimapCanvas = document.getElementById('minimap-canvas') as HTMLCanvasElement;
   private minimapCtx = this.minimapCanvas.getContext('2d')!;
   private toastRegion = document.getElementById('toast-region')!;
+  private toolbarEl = document.querySelector('.toolbar-actions') as HTMLElement | null;
+  private timeBtn = document.getElementById('btn-time') as HTMLButtonElement;
+  private touchToggleBtn = document.getElementById('btn-touch-toggle') as HTMLButtonElement;
+  private fullscreenBtn = document.getElementById('btn-fullscreen') as HTMLButtonElement;
+  private liveStatusEl = document.getElementById('hud-live-status');
 
   private shopDialog = document.getElementById('shop-dialog') as HTMLDialogElement;
   private shopWalletInfo = document.getElementById('shop-wallet-info')!;
@@ -146,6 +151,7 @@ export class GameHUD {
     onSaveNow: () => void;
     onResetGame: () => void;
     onToggleMute: () => boolean;
+    onCycleTimeOfDay: () => void;
     onModalChange: (open: boolean) => void;
     hasSave: boolean;
   }) {
@@ -171,12 +177,20 @@ export class GameHUD {
       handlers.onContinue();
     });
 
-    document.getElementById('btn-touch-toggle')!.addEventListener('click', () => {
+    this.timeBtn.addEventListener('click', () => {
+      handlers.onCycleTimeOfDay();
+    });
+
+    this.touchToggleBtn.addEventListener('click', () => {
       this.setTouchMode(!this.touchMode);
     });
 
-    document.getElementById('btn-fullscreen')!.addEventListener('click', () => {
+    this.fullscreenBtn.addEventListener('click', () => {
       void this.toggleFullscreenLandscape();
+    });
+
+    document.addEventListener('fullscreenchange', () => {
+      this.fullscreenBtn.setAttribute('aria-pressed', String(Boolean(document.fullscreenElement)));
     });
 
     const rotateOverlay = document.getElementById('rotate-overlay');
@@ -192,10 +206,12 @@ export class GameHUD {
       this.openMapDialog();
     });
 
-    const audioBtn = document.getElementById('btn-audio')!;
+    const audioBtn = document.getElementById('btn-audio') as HTMLButtonElement;
     audioBtn.addEventListener('click', () => {
       const muted = handlers.onToggleMute();
+      audioBtn.setAttribute('aria-pressed', String(muted));
       audioBtn.textContent = muted ? 'Bisu' : 'Suara';
+      this.announceStatus(muted ? 'Suara permainan dimatikan.' : 'Suara permainan dinyalakan.');
     });
 
     document.getElementById('btn-pause')!.addEventListener('click', () => {
@@ -220,7 +236,67 @@ export class GameHUD {
       });
     }
 
+    this.initToolbarRovingTabindex();
     this.renderShopItems(handlers.onBuyItem);
+  }
+
+  public setTimeOfDayLabel(shortLabel: string, fullLabel: string): void {
+    this.timeBtn.textContent = shortLabel;
+    this.timeBtn.setAttribute('aria-label', `Ubah waktu suasana (Saat ini: ${fullLabel})`);
+    this.announceStatus(`Suasana diubah ke ${fullLabel}.`);
+  }
+
+  private announceStatus(text: string): void {
+    if (this.liveStatusEl) {
+      this.liveStatusEl.textContent = text;
+    }
+  }
+
+  private initToolbarRovingTabindex(): void {
+    const toolbar = this.toolbarEl;
+    if (!toolbar || 'focusGroup' in HTMLElement.prototype) return;
+
+    const getItems = (): HTMLButtonElement[] =>
+      Array.from(toolbar.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'));
+
+    const items = getItems();
+    items.forEach((btn, idx) => {
+      btn.setAttribute('tabindex', idx === 0 ? '0' : '-1');
+    });
+
+    toolbar.addEventListener('focusin', (e) => {
+      const target = (e.target as HTMLElement | null)?.closest('button');
+      if (!target || !toolbar.contains(target)) return;
+      for (const btn of getItems()) {
+        btn.setAttribute('tabindex', btn === target ? '0' : '-1');
+      }
+    });
+
+    toolbar.addEventListener('keydown', (e) => {
+      const current = document.activeElement as HTMLElement | null;
+      const list = getItems();
+      const idx = current ? list.indexOf(current as HTMLButtonElement) : -1;
+      if (idx === -1) return;
+
+      let nextIdx = -1;
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+        nextIdx = (idx + 1) % list.length;
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+        nextIdx = (idx - 1 + list.length) % list.length;
+      } else if (e.key === 'Home') {
+        nextIdx = 0;
+      } else if (e.key === 'End') {
+        nextIdx = list.length - 1;
+      }
+
+      if (nextIdx >= 0) {
+        e.preventDefault();
+        for (const btn of list) btn.setAttribute('tabindex', '-1');
+        const nextBtn = list[nextIdx];
+        nextBtn.setAttribute('tabindex', '0');
+        nextBtn.focus();
+      }
+    });
   }
 
   public async enterLandscapeFullscreen(): Promise<void> {
@@ -268,6 +344,8 @@ export class GameHUD {
     this.touchMode = enabled;
     this.touchControlsEl.classList.toggle('hidden', !enabled);
     this.desktopHintsEl.classList.toggle('hidden', enabled);
+    this.touchToggleBtn.setAttribute('aria-pressed', String(enabled));
+    this.announceStatus(enabled ? 'Mode kontrol sentuh HP aktif.' : 'Mode kontrol sentuh HP nonaktif.');
   }
 
   public showGameHUD(): void {

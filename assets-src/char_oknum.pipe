@@ -67,8 +67,10 @@ _baton = join(
   cyl(0.024, 0.12, segs=10) | rot(90, 0, 0) | move(-0.245, -0.02, 0.875),
   sphere(0.022, segs=8, rings=6, at=(-0.245, -0.48, 0.875))
 )
-_eyes = both(sphere(0.012, segs=8, rings=6, at=(0.036, -0.089, 1.658)))
+_sclera = both(sphere(0.011, segs=8, rings=6) | scale(1.35, 0.72, 0.78) | move(0.036, -0.084, 1.658))
+_eyes = both(sphere(0.0085, segs=8, rings=6, at=(0.036, -0.090, 1.658)))
 _brows = both(sphere(0.015, segs=8, rings=6) | scale(1.4, 0.4, 0.3) | rot(0, -10, 0) | move(0.037, -0.090, 1.682))
+_mouth = sphere(0.011, segs=8, rings=6) | scale(1.8, 0.55, 0.42) | move(0, -0.097, 1.602)
 
 def ssec(rx, h) = [(rx*cos(radians(a)), h*0.5*(1+sin(radians(a)))) for a in range(0, 360, 30)]
 def place(m, s) = m | rot(90, 0, 0) | move(s*0.10, 0.088, 0.018)
@@ -83,5 +85,7 @@ hands = both(_hand) | bind(p, ["hand_l", "hand_r"]) | mat("skin", color="#b07552
 head = join(_neck, _head) | bind(p, ["neck", "head"]) | mat("skin", color="#b07552", roughness=0.58)
 helmet = _helmet | bind(p, "head") | mat("plastic", color="#222a38", roughness=0.38)
 baton = _baton | bind(p, "hand_r") | mat("rubber", color="#18191c", roughness=0.55)
-eyes = _eyes | bind(p, "head") | mat("eye", color="#0f0e0d", roughness=0.1)
+sclera = _sclera | bind(p, "head") | mat("eye_white", color="#ece8df", roughness=0.25)
+eyes = _eyes | bind(p, "head") | mat("eye", color="#0f0e0d", roughness=0.08)
 brows = _brows | bind(p, "head") | mat("hair", color="#181412", roughness=0.7)
+mouth = _mouth | bind(p, "head") | mat("skin_lip", color="#854f3a", roughness=0.62)

@@ -25,16 +25,18 @@ _blangkon = join(
   sphere(0.108, segs=18, rings=10) | scale(0.92, 1.02, 0.88) | move(0, 0.01, 1.615) | cut(box(0.32, 0.32, 0.22, at=(0, 0, 1.49))),
   sphere(0.036, segs=10, rings=6, at=(0, 0.108, 1.592))
 )
-_eyes = both(sphere(0.011, segs=8, rings=6, at=(0.034, -0.085, 1.588)))
-_brows = both(sphere(0.014, segs=8, rings=6) | scale(1.4, 0.4, 0.3) | rot(0, -8, 0) | move(0.035, -0.086, 1.612))
+_sclera = both(sphere(0.0108, segs=8, rings=6) | scale(1.35, 0.72, 0.78) | move(0.034, -0.080, 1.588))
+_eyes = both(sphere(0.0082, segs=8, rings=6, at=(0.034, -0.086, 1.588)))
+_brows = both(sphere(0.014, segs=8, rings=6) | scale(1.4, 0.4, 0.3) | rot(0, -8, 0) | move(0.035, -0.087, 1.612))
+_mouth = sphere(0.0105, segs=8, rings=6) | scale(1.8, 0.55, 0.42) | move(0, -0.092, 1.535)
 
 def ssec(rx, h) = [(rx*cos(radians(a)), h*0.5*(1+sin(radians(a)))) for a in range(0, 360, 30)]
 def place(m, s) = m | rot(90, 0, 0) | move(s*0.096, 0.082, 0.016)
 _upper = loft([(0, ssec(0.027, 0.068)), (0.04, ssec(0.040, 0.088)), (0.13, ssec(0.044, 0.072)), (0.22, ssec(0.040, 0.044)), (0.25, ssec(0.021, 0.028))], segs=12)
 
-shirt = _torso | bind(p, ["hips", "spine", "chest"]) | mat("fabric", color="#8c542b", roughness=0.84)
-sleeve_l = _sleeve_l | bind(p, "arm_l") | mat("fabric", color="#8c542b", roughness=0.84)
-sleeve_r = _sleeve_r | bind(p, "arm_r") | mat("fabric", color="#8c542b", roughness=0.84)
+shirt = _torso | bind(p, ["hips", "spine", "chest"]) | mat("fabric", color="#e8d6be", roughness=0.84)
+sleeve_l = _sleeve_l | bind(p, "arm_l") | mat("fabric", color="#e8d6be", roughness=0.84)
+sleeve_r = _sleeve_r | bind(p, "arm_r") | mat("fabric", color="#e8d6be", roughness=0.84)
 arms = _arms | bind(p, ["arm_l", "arm_r", "forearm_l", "forearm_r"]) | mat("skin", color="#b07450", roughness=0.6)
 hands = both(_hand) | bind(p, ["hand_l", "hand_r"]) | mat("skin", color="#b07450", roughness=0.6)
 pants = join(_hips, _legs) | bind(p) | mat("fabric", color="#2d3338", roughness=0.88)
@@ -42,5 +44,7 @@ belt = _belt | bind(p, ["spine", "hips"]) | mat("leather", color="#291d14", roug
 shoes = join(place(_upper, 1), place(_upper, -1)) | bind(p, ["foot_l", "toes_l", "foot_r", "toes_r"]) | mat("leather", color="#402b1d", roughness=0.68)
 head = join(_neck, _head) | bind(p, ["neck", "head"]) | mat("skin", color="#b07450", roughness=0.58)
 blangkon = _blangkon | bind(p, "head") | mat("fabric", color="#3a291e", roughness=0.84)
-eyes = _eyes | bind(p, "head") | mat("eye", color="#0f0e0d", roughness=0.1)
+sclera = _sclera | bind(p, "head") | mat("eye_white", color="#ece8df", roughness=0.25)
+eyes = _eyes | bind(p, "head") | mat("eye", color="#0f0e0d", roughness=0.08)
 brows = _brows | bind(p, "head") | mat("hair", color="#181412", roughness=0.7)
+mouth = _mouth | bind(p, "head") | mat("skin_lip", color="#854e38", roughness=0.62)

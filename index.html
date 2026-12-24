@@ -84,22 +84,75 @@
 
         <!-- Top Right: Toolbar + Minimap + Mission Tracker -->
         <section class="hud-top-right" aria-label="Peta dan Misi">
-          <div class="toolbar-actions">
-            <button type="button" id="btn-touch-toggle" class="hud-btn" title="Mode Kontrol Sentuh HP">
-              HP Touch
-            </button>
-            <button type="button" id="btn-fullscreen" class="hud-btn" title="Layar Penuh Landscape">
-              Layar Penuh
-            </button>
-            <button type="button" id="btn-map" class="hud-btn" title="Peta Solo - Jakarta">
-              Peta (M)
-            </button>
-            <button type="button" id="btn-audio" class="hud-btn" title="Suara">
-              Suara
-            </button>
-            <button type="button" id="btn-pause" class="hud-btn" title="Menu & Bantuan (Esc)">
-              Menu
-            </button>
+          <div
+            class="toolbar-actions"
+            role="toolbar"
+            aria-label="Kontrol Cepat Permainan"
+            focusgroup="toolbar wrap"
+          >
+            <div class="toolbar-group" role="group" aria-label="Suasana dan Tampilan">
+              <button
+                type="button"
+                id="btn-time"
+                class="hud-btn"
+                aria-label="Ubah waktu suasana (Saat ini: Sore Emas)"
+                title="Ubah Suasana (T): Sore Emas / Malam Neon / Siang Tropis"
+              >
+                Sore
+              </button>
+              <button
+                type="button"
+                id="btn-touch-toggle"
+                class="hud-btn"
+                aria-label="Mode kontrol sentuh ponsel"
+                aria-pressed="false"
+                title="Mode Kontrol Sentuh HP"
+              >
+                HP Touch
+              </button>
+              <button
+                type="button"
+                id="btn-fullscreen"
+                class="hud-btn"
+                aria-label="Layar penuh lanskap"
+                aria-pressed="false"
+                title="Layar Penuh Landscape"
+              >
+                Layar Penuh
+              </button>
+              <button
+                type="button"
+                id="btn-audio"
+                class="hud-btn"
+                aria-label="Suara efek permainan"
+                aria-pressed="false"
+                title="Suara"
+              >
+                Suara
+              </button>
+            </div>
+            <span class="toolbar-sep" role="separator" aria-orientation="vertical"></span>
+            <div class="toolbar-group" role="group" aria-label="Peta dan Menu">
+              <button
+                type="button"
+                id="btn-map"
+                class="hud-btn"
+                aria-haspopup="dialog"
+                title="Peta Solo - Jakarta"
+              >
+                Peta (M)
+              </button>
+              <button
+                type="button"
+                id="btn-pause"
+                class="hud-btn"
+                aria-haspopup="dialog"
+                title="Menu &amp; Bantuan (Esc)"
+              >
+                Menu
+              </button>
+            </div>
+            <div id="hud-live-status" class="sr-only" aria-live="polite" aria-atomic="true"></div>
           </div>
 
           <div class="hud-right-body">
@@ -291,6 +344,7 @@
             <div><strong>Naik / Turun Motor</strong><span>F / Tombol MOTOR</span></div>
             <div><strong>Interaksi / Kerja / Makan</strong><span>E / Tombol AKSI</span></div>
             <div><strong>Putar Kamera</strong><span>Seret Mouse / Sentuh Layar</span></div>
+            <div><strong>Ubah Waktu (Sore/Malam)</strong><span>T / Tombol Suasana</span></div>
           </div>
           <footer class="modal-footer modal-actions-row">
             <button type="button" id="btn-save-now" class="btn-secondary">Simpan Progres</button>

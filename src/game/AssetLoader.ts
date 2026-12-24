@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { getMaterialPbrBank } from './Textures.ts';
 import type { AnimatedActor, CharacterAnimState } from './types.ts';
 
 export type CharacterModelKey = 'char_hero' | 'char_preman' | 'char_oknum' | 'char_boss' | 'char_warga';
@@ -16,11 +17,50 @@ export type PropModelKey =
   | 'becak_solo'
   | 'mobil_indo';
 
+function ensureTriplanarUVs(geom: THREE.BufferGeometry, uvScale: number): void {
+  if (geom.getAttribute('uv')) return;
+  const pos = geom.getAttribute('position');
+  if (!pos) return;
+  const norm = geom.getAttribute('normal');
+  const uv = new Float32Array(pos.count * 2);
+
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const nx = norm ? Math.abs(norm.getX(i)) : 0;
+    const ny = norm ? Math.abs(norm.getY(i)) : 1;
+    const nz = norm ? Math.abs(norm.getZ(i)) : 0;
+
+    if (ny >= nx && ny >= nz) {
+      uv[i * 2] = x * uvScale;
+      uv[i * 2 + 1] = z * uvScale;
+    } else if (nx >= nz) {
+      uv[i * 2] = z * uvScale;
+      uv[i * 2 + 1] = y * uvScale;
+    } else {
+      uv[i * 2] = x * uvScale;
+      uv[i * 2 + 1] = y * uvScale;
+    }
+  }
+  geom.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+}
+
 export class AssetLoader {
   private loader = new GLTFLoader();
   private cache = new Map<string, GLTF>();
+  private windowMaterials: THREE.MeshStandardMaterial[] = [];
+
+  public getBuildingWindowMaterials(): THREE.MeshStandardMaterial[] {
+    return this.windowMaterials;
+  }
 
   public async preloadAll(): Promise<void> {
+    this.windowMaterials = [];
+    const pbr = getMaterialPbrBank();
+    const charKeys = new Set<string>(['char_hero', 'char_preman', 'char_oknum', 'char_boss', 'char_warga']);
+    const buildingWindowKeys = new Set<string>(['ruko_solo', 'pasar_gede']);
+
     const keys: Array<CharacterModelKey | PropModelKey> = [
       'char_hero',
       'char_preman',
@@ -38,15 +78,24 @@ export class AssetLoader {
       'becak_solo',
       'mobil_indo',
     ];
+
     await Promise.all(
       keys.map(async (key) => {
         try {
           const gltf = await this.loader.loadAsync(`./models/${key}.glb`);
+          const isChar = charKeys.has(key);
+
           gltf.scene.traverse((obj) => {
             if ((obj as THREE.Mesh).isMesh) {
               const mesh = obj as THREE.Mesh;
               mesh.castShadow = true;
               mesh.receiveShadow = true;
+
+              ensureTriplanarUVs(mesh.geometry, isChar ? 1.55 : 0.28);
+
+              if (mesh.material instanceof THREE.MeshStandardMaterial) {
+                this.enhanceMaterial(key, mesh.name, mesh.material, pbr, buildingWindowKeys.has(key));
+              }
             }
           });
           this.cache.set(key, gltf);
@@ -55,6 +104,116 @@ export class AssetLoader {
         }
       }),
     );
+  }
+
+  private enhanceMaterial(
+    modelKey: string,
+    partName: string,
+    mat: THREE.MeshStandardMaterial,
+    pbr: ReturnType<typeof getMaterialPbrBank>,
+    trackBuildingWindows: boolean,
+  ): void {
+    const mName = mat.name;
+    const pName = partName;
+
+    if (pName === 'glass' || mName === 'glass') {
+      mat.envMapIntensity = 1.45;
+      mat.roughness = 0.12;
+      mat.metalness = 0.42;
+      if (trackBuildingWindows && !this.windowMaterials.includes(mat)) {
+        this.windowMaterials.push(mat);
+      }
+      return;
+    }
+
+    if (
+      pName === 'body' ||
+      pName === 'body_red' ||
+      pName === 'body_green' ||
+      pName === 'fairing' ||
+      mName === 'car_paint' ||
+      mName === 'paint' ||
+      mName === 'paint_green'
+    ) {
+      mat.envMapIntensity = 1.38;
+      return;
+    }
+
+    if (
+      pName === 'rims' ||
+      pName === 'metal' ||
+      pName === 'badge' ||
+      pName === 'cane' ||
+      pName === 'crown' ||
+      mName === 'aluminum' ||
+      mName === 'gold' ||
+      mName === 'steel'
+    ) {
+      mat.envMapIntensity = 1.4;
+      return;
+    }
+
+    if (pName === 'roof' || mName === 'clay') {
+      mat.map = pbr.roofTile.map;
+      mat.bumpMap = pbr.roofTile.bumpMap;
+      mat.bumpScale = 0.045;
+      if (pbr.roofTile.roughnessMap) mat.roughnessMap = pbr.roofTile.roughnessMap;
+      mat.roughness = 0.9;
+      mat.needsUpdate = true;
+      return;
+    }
+
+    if (
+      pName === 'walls' ||
+      pName === 'trim' ||
+      pName === 'floor_stone' ||
+      pName === 'stone' ||
+      pName === 'base' ||
+      mName === 'stucco' ||
+      mName === 'cream_wall'
+    ) {
+      mat.map = pbr.stucco.map;
+      mat.bumpMap = pbr.stucco.bumpMap;
+      mat.bumpScale = 0.032;
+      if (pbr.stucco.roughnessMap) mat.roughnessMap = pbr.stucco.roughnessMap;
+      mat.roughness = 0.88;
+      mat.needsUpdate = true;
+      return;
+    }
+
+    if (pName === 'wood' || pName === 'pillars' || pName === 'beams' || mName === 'wood') {
+      mat.map = pbr.woodGrain.map;
+      mat.bumpMap = pbr.woodGrain.bumpMap;
+      mat.bumpScale = 0.03;
+      if (pbr.woodGrain.roughnessMap) mat.roughnessMap = pbr.woodGrain.roughnessMap;
+      mat.needsUpdate = true;
+      return;
+    }
+
+    if (modelKey === 'char_warga' && (pName === 'shirt' || pName === 'sleeve_l' || pName === 'sleeve_r')) {
+      mat.map = pbr.batikMap;
+      mat.bumpMap = pbr.clothWeave.bumpMap;
+      mat.bumpScale = 0.022;
+      mat.roughness = 0.84;
+      mat.needsUpdate = true;
+      return;
+    }
+
+    if (
+      pName === 'shirt' ||
+      pName === 'sleeve_l' ||
+      pName === 'sleeve_r' ||
+      pName === 'pants' ||
+      pName === 'suit' ||
+      pName === 'uniform' ||
+      pName === 'blangkon'
+    ) {
+      mat.map = pbr.clothWeave.map;
+      mat.bumpMap = pbr.clothWeave.bumpMap;
+      mat.bumpScale = 0.022;
+      if (pbr.clothWeave.roughnessMap) mat.roughnessMap = pbr.clothWeave.roughnessMap;
+      mat.needsUpdate = true;
+    }
   }
 
   public spawnCharacter(key: CharacterModelKey): AnimatedActor {
@@ -156,6 +315,7 @@ export class AssetLoader {
     const shadowSkip = new Set([
       'glass',
       'eyes',
+      'sclera',
       'headlight',
       'taillight',
       'lantern',

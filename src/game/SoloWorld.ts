@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { AssetLoader } from './AssetLoader.ts';
+import { createSkyDome, type AtmosphereRefs, type LocalLightAnchor } from './Atmosphere.ts';
 import {
   createAsphaltTextures,
   createCourtyardTextures,
@@ -22,11 +23,13 @@ export interface SoloWorldRefs {
   posRondaPos: THREE.Vector3;
   balaiKotaPos: THREE.Vector3;
   jakartaGatePos: THREE.Vector3;
+  atmosphereRefs: AtmosphereRefs;
 }
 
 export function buildSoloWorld(scene: THREE.Scene, assets: AssetLoader): SoloWorldRefs {
   const colliders: ColliderBox[] = [];
   const interactables: InteractableZone[] = [];
+  const lanternAnchors: LocalLightAnchor[] = [];
 
   const addBoxCollider = (cx: number, cz: number, w: number, d: number, height: number, label?: string): ColliderBox => {
     const box: ColliderBox = {
@@ -41,8 +44,9 @@ export function buildSoloWorld(scene: THREE.Scene, assets: AssetLoader): SoloWor
     return box;
   };
 
-  // Atmospheric Javanese Afternoon Sky Dome
-  addSkyDome(scene);
+  // Atmospheric Dynamic Sky Dome (Golden Hour / Malam Neon / Siang)
+  const sky = createSkyDome();
+  scene.add(sky.mesh);
 
   // World bounds (-76..+76) with bump-mapped tropical ground
   const groundTex = createGroundTextures();
@@ -59,7 +63,7 @@ export function buildSoloWorld(scene: THREE.Scene, assets: AssetLoader): SoloWor
   ground.receiveShadow = true;
   scene.add(ground);
 
-  // Main North-South Boulevard: Jl. Slamet Riyadi (x = -7..+7, z = -74..+74)
+  // Main North-South Boulevard: Jl. Slamet Riyadi with wet rain puddles & specular sky reflections
   const mainAsphalt = createAsphaltTextures(1, 14);
   const mainRoad = new THREE.Mesh(
     new THREE.PlaneGeometry(14, 152),
@@ -67,7 +71,9 @@ export function buildSoloWorld(scene: THREE.Scene, assets: AssetLoader): SoloWor
       map: mainAsphalt.map,
       bumpMap: mainAsphalt.bumpMap,
       bumpScale: 0.025,
-      roughness: 0.88,
+      roughnessMap: mainAsphalt.roughnessMap,
+      roughness: 1.0,
+      envMapIntensity: 1.35,
     }),
   );
   mainRoad.rotation.x = -Math.PI / 2;
@@ -83,7 +89,9 @@ export function buildSoloWorld(scene: THREE.Scene, assets: AssetLoader): SoloWor
       map: crossAsphalt.map,
       bumpMap: crossAsphalt.bumpMap,
       bumpScale: 0.025,
-      roughness: 0.88,
+      roughnessMap: crossAsphalt.roughnessMap,
+      roughness: 1.0,
+      envMapIntensity: 1.35,
     }),
   );
   crossRoad.rotation.x = -Math.PI / 2;
@@ -96,7 +104,7 @@ export function buildSoloWorld(scene: THREE.Scene, assets: AssetLoader): SoloWor
   addZebraCrossings(scene);
 
   // Batara Kresna Railbus Track along east side of Jl. Slamet Riyadi (x = 5.4)
-  const railMat = new THREE.MeshStandardMaterial({ color: 0x7b8088, metalness: 0.75, roughness: 0.35 });
+  const railMat = new THREE.MeshStandardMaterial({ color: 0x7b8088, metalness: 0.8, roughness: 0.3, envMapIntensity: 1.4 });
   const tieMat = new THREE.MeshStandardMaterial({ color: 0x4b382a, roughness: 0.9 });
   for (const rx of [4.8, 5.9]) {
     const rail = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.08, 148), railMat);
@@ -115,13 +123,15 @@ export function buildSoloWorld(scene: THREE.Scene, assets: AssetLoader): SoloWor
   tieInst.receiveShadow = true;
   scene.add(tieInst);
 
-  // Wide Solo Sidewalks along Slamet Riyadi with bump-mapped paving tiles & striped curbs
+  // Wide Solo Sidewalks along Slamet Riyadi with bump + roughness paving tiles & striped curbs
   const sidewalkTex = createSidewalkTextures();
   const sidewalkMat = new THREE.MeshStandardMaterial({
     map: sidewalkTex.map,
     bumpMap: sidewalkTex.bumpMap,
     bumpScale: 0.032,
-    roughness: 0.88,
+    roughnessMap: sidewalkTex.roughnessMap,
+    roughness: 1.0,
+    envMapIntensity: 1.05,
   });
   for (const sx of [-9.5, 9.5]) {
     const walk = new THREE.Mesh(new THREE.BoxGeometry(5, 0.14, 150), sidewalkMat);
@@ -139,15 +149,21 @@ export function buildSoloWorld(scene: THREE.Scene, assets: AssetLoader): SoloWor
   addBoxCollider(4.9, 38, 1.8, 1.8, 7.6, 'Gapura Kanan');
   addSignBoard(scene, 'SUGENG RAWUH', 'KOTA SURAKARTA (SOLO)', 0, 4.9, 38.6, 5.4, 1.5, '#1b5e96', '#f4d35e');
 
-  // Iconic Landmark 2: Angkringan Hik Pak Karjo (x = 16, z = 28) + warm lantern light
+  // Iconic Landmark 2: Angkringan Hik Pak Karjo (x = 16, z = 28) + warm lantern anchor
   const angkringanPos = new THREE.Vector3(16, 0, 28);
   const angkringan = assets.spawnProp('angkringan');
   angkringan.position.copy(angkringanPos);
   angkringan.rotation.y = -Math.PI / 2;
   scene.add(angkringan);
-  const hikLight = new THREE.PointLight(0xffb552, 4.0, 10, 1.8);
-  hikLight.position.set(15.2, 2.25, 28);
-  scene.add(hikLight);
+  lanternAnchors.push({
+    x: 15.2,
+    y: 2.25,
+    z: 28,
+    distance: 14,
+    soreIntensity: 5.5,
+    malamIntensity: 8.5,
+    siangIntensity: 2.0,
+  });
   addBoxCollider(16, 28, 1.9, 2.3, 2.3, 'Angkringan');
   addSignBoard(scene, 'ANGKRINGAN PAK KARJO', 'Nasi Kucing & Wedang Jahe', 16, 2.75, 28, 3.0, 0.95, '#174c7d', '#ffd470', -Math.PI / 2);
   interactables.push({
@@ -168,7 +184,9 @@ export function buildSoloWorld(scene: THREE.Scene, assets: AssetLoader): SoloWor
       map: pasarStoneTex.map,
       bumpMap: pasarStoneTex.bumpMap,
       bumpScale: 0.025,
-      roughness: 0.9,
+      roughnessMap: pasarStoneTex.roughnessMap,
+      roughness: 1.0,
+      envMapIntensity: 1.05,
     }),
   );
   pasarCourtyard.position.set(20, 0.04, 12);
@@ -203,7 +221,7 @@ export function buildSoloWorld(scene: THREE.Scene, assets: AssetLoader): SoloWor
 
   // Iconic Landmark 4: Gang Kampung & Pos Ronda RW 04 (West Side, x = -25, z = 15)
   const posRondaPos = new THREE.Vector3(-25, 0, 15);
-  buildPosRonda(scene, assets, colliders, -25, 15);
+  lanternAnchors.push(buildPosRonda(scene, assets, colliders, -25, 15));
   interactables.push({
     id: 'posronda',
     label: 'Pos Ronda RW 04 (Aman / Serahkan Bukti)',
@@ -267,7 +285,9 @@ export function buildSoloWorld(scene: THREE.Scene, assets: AssetLoader): SoloWor
       map: plazaTex.map,
       bumpMap: plazaTex.bumpMap,
       bumpScale: 0.028,
-      roughness: 0.88,
+      roughnessMap: plazaTex.roughnessMap,
+      roughness: 1.0,
+      envMapIntensity: 1.1,
     }),
   );
   plaza.position.set(0, 0.04, -36);
@@ -292,7 +312,9 @@ export function buildSoloWorld(scene: THREE.Scene, assets: AssetLoader): SoloWor
       map: gateRoadTex.map,
       bumpMap: gateRoadTex.bumpMap,
       bumpScale: 0.022,
-      roughness: 0.88,
+      roughnessMap: gateRoadTex.roughnessMap,
+      roughness: 1.0,
+      envMapIntensity: 1.3,
     }),
   );
   gateRoad.position.set(-38, 0.02, -26);
@@ -340,9 +362,10 @@ export function buildSoloWorld(scene: THREE.Scene, assets: AssetLoader): SoloWor
     buildSoloRuko(scene, assets, colliders, x, z, w, d, h, wall, roof, title, sub);
   }
 
-  // Slamet Riyadi Street Lamps, Organic Trembesi Trees, Overhead Cables & Parked Vehicles
-  addStreetDetails(scene, assets, colliders);
+  // Slamet Riyadi Street Lamps, Organic Trembesi Trees, Overhead Cables, Parked Traffic & Clutter
+  const { streetBulbMat, lampPositionsZ } = addStreetDetails(scene, assets, colliders);
   addParkedTraffic(scene, assets, colliders);
+  addSoloStreetClutter(scene, colliders);
 
   // World Perimeter Fence / Hedges
   addBoxCollider(0, -76, 154, 4, 5, 'Batas Utara');
@@ -353,7 +376,7 @@ export function buildSoloWorld(scene: THREE.Scene, assets: AssetLoader): SoloWor
   // Glowing Mission Waypoint Beacon
   const beaconRing = new THREE.Mesh(
     new THREE.RingGeometry(1.4, 2.0, 28),
-    new THREE.MeshBasicMaterial({ color: 0xf4cf58, side: THREE.DoubleSide, transparent: true, opacity: 0.9 }),
+    new THREE.MeshBasicMaterial({ color: 0xf4cf58, side: THREE.DoubleSide, transparent: true, opacity: 0.92 }),
   );
   beaconRing.rotation.x = -Math.PI / 2;
   beaconRing.position.set(19.2, 0.155, 11.8);
@@ -364,7 +387,7 @@ export function buildSoloWorld(scene: THREE.Scene, assets: AssetLoader): SoloWor
     new THREE.MeshBasicMaterial({
       color: 0xf4cf58,
       transparent: true,
-      opacity: 0.18,
+      opacity: 0.2,
       side: THREE.DoubleSide,
       depthWrite: false,
     }),
@@ -385,70 +408,14 @@ export function buildSoloWorld(scene: THREE.Scene, assets: AssetLoader): SoloWor
     posRondaPos,
     balaiKotaPos,
     jakartaGatePos,
-  };
-}
-
-function addSkyDome(scene: THREE.Scene): void {
-  const skyGeo = new THREE.SphereGeometry(175, 24, 14);
-  const skyMat = new THREE.ShaderMaterial({
-    side: THREE.BackSide,
-    depthWrite: false,
-    fog: false,
-    uniforms: {
-      uSunDir: { value: new THREE.Vector3(22, 34, 18).normalize() },
+    atmosphereRefs: {
+      skyUniforms: sky.uniforms,
+      streetBulbMat,
+      windowMaterials: assets.getBuildingWindowMaterials(),
+      lanternAnchors,
+      lampPositionsZ,
     },
-    vertexShader: `
-      varying vec3 vWorldDir;
-      void main() {
-        vec4 wp = modelMatrix * vec4(position, 1.0);
-        vWorldDir = normalize(position);
-        gl_Position = projectionMatrix * viewMatrix * wp;
-      }
-    `,
-    fragmentShader: `
-      uniform vec3 uSunDir;
-      varying vec3 vWorldDir;
-
-      float hash(vec2 p) {
-        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-      }
-      float noise(vec2 p) {
-        vec2 i = floor(p);
-        vec2 f = fract(p);
-        vec2 u = f * f * (3.0 - 2.0 * f);
-        return mix(
-          mix(hash(i + vec2(0.0, 0.0)), hash(i + vec2(1.0, 0.0)), u.x),
-          mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
-          u.y
-        );
-      }
-
-      void main() {
-        vec3 d = normalize(vWorldDir);
-        float h = clamp(d.y, 0.0, 1.0);
-        vec3 zenith = vec3(0.24, 0.51, 0.78);
-        vec3 horizon = vec3(0.84, 0.87, 0.90);
-        vec3 warmGlow = vec3(0.96, 0.85, 0.69);
-        vec3 col = mix(horizon, zenith, pow(h, 0.55));
-
-        float sunAmt = max(dot(d, uSunDir), 0.0);
-        col = mix(col, warmGlow, pow(sunAmt, 4.0) * 0.45);
-        col += vec3(1.0, 0.93, 0.76) * smoothstep(0.996, 0.9994, sunAmt) * 0.9;
-
-        if (d.y > 0.06) {
-          vec2 uv = d.xz / (d.y + 0.18) * 1.4;
-          float n = noise(uv) * 0.65 + noise(uv * 2.2) * 0.35;
-          float cloudMask = smoothstep(0.56, 0.82, n) * smoothstep(0.06, 0.28, d.y);
-          col = mix(col, vec3(0.98, 0.97, 0.95), cloudMask * 0.55);
-        }
-
-        gl_FragColor = vec4(col, 1.0);
-      }
-    `,
-  });
-  const sky = new THREE.Mesh(skyGeo, skyMat);
-  sky.frustumCulled = false;
-  scene.add(sky);
+  };
 }
 
 function addStreetCurbs(scene: THREE.Scene): void {
@@ -571,15 +538,18 @@ function buildPosRonda(
   colliders: ColliderBox[],
   x: number,
   z: number,
-): void {
+): LocalLightAnchor {
   const pos = assets.spawnProp('pos_ronda');
   pos.position.set(x, 0, z);
   pos.rotation.y = Math.PI / 2;
   scene.add(pos);
 
-  const lanternLight = new THREE.PointLight(0xffb552, 4.2, 11, 1.8);
-  lanternLight.position.set(x + 1.4, 2.45, z);
-  scene.add(lanternLight);
+  const lanternBulb = new THREE.Mesh(
+    new THREE.SphereGeometry(0.16, 8, 6),
+    new THREE.MeshStandardMaterial({ color: 0xffe49e, emissive: 0xffb552, emissiveIntensity: 2.2 }),
+  );
+  lanternBulb.position.set(x + 1.4, 2.45, z);
+  scene.add(lanternBulb);
 
   // Bendera Merah Putih di sebelah Pos Ronda
   const pole = new THREE.Mesh(
@@ -605,6 +575,16 @@ function buildPosRonda(
     height: 4.3,
     label: 'Pos Ronda RW 04',
   });
+
+  return {
+    x: x + 1.4,
+    y: 2.45,
+    z,
+    distance: 14,
+    soreIntensity: 5.0,
+    malamIntensity: 8.2,
+    siangIntensity: 2.0,
+  };
 }
 
 function addSignBoard(
@@ -628,9 +608,23 @@ function addSignBoard(
   scene.add(board);
 }
 
-function addStreetDetails(scene: THREE.Scene, assets: AssetLoader, colliders: ColliderBox[]): void {
-  const poleMat = new THREE.MeshStandardMaterial({ color: 0x3a3e44, metalness: 0.5, roughness: 0.5 });
-  const bulbMat = new THREE.MeshStandardMaterial({ color: 0xffe6a3, emissive: 0xffc857, emissiveIntensity: 1.6 });
+function addStreetDetails(
+  scene: THREE.Scene,
+  assets: AssetLoader,
+  colliders: ColliderBox[],
+): { streetBulbMat: THREE.MeshStandardMaterial; lampPositionsZ: number[] } {
+  const poleMat = new THREE.MeshStandardMaterial({
+    color: 0x3a3e44,
+    metalness: 0.55,
+    roughness: 0.42,
+    envMapIntensity: 1.25,
+  });
+  const bulbMat = new THREE.MeshStandardMaterial({
+    color: 0xffe6a3,
+    emissive: 0xffc857,
+    emissiveIntensity: 1.6,
+    roughness: 0.25,
+  });
 
   const treeCoords: Array<[number, number]> = [
     [-11.2, 48], [-11.2, 26], [-11.2, -10], [-11.2, -32],
@@ -697,6 +691,8 @@ function addStreetDetails(scene: THREE.Scene, assets: AssetLoader, colliders: Co
       }
     }
   }
+
+  return { streetBulbMat: bulbMat, lampPositionsZ: lampZ };
 }
 
 function addParkedTraffic(scene: THREE.Scene, assets: AssetLoader, colliders: ColliderBox[]): void {
@@ -747,3 +743,163 @@ function addParkedTraffic(scene: THREE.Scene, assets: AssetLoader, colliders: Co
     });
   }
 }
+
+function addSoloStreetClutter(scene: THREE.Scene, colliders: ColliderBox[]): void {
+  // 1. Terracotta sidewalk planters with lush tropical palms/shrubs
+  const potMat = new THREE.MeshStandardMaterial({ color: 0x9b4d32, roughness: 0.82 });
+  const soilMat = new THREE.MeshStandardMaterial({ color: 0x2c2119, roughness: 0.95 });
+  const leafDarkMat = new THREE.MeshStandardMaterial({ color: 0x25592a, roughness: 0.72 });
+  const leafBrightMat = new THREE.MeshStandardMaterial({ color: 0x3b7d39, roughness: 0.68 });
+
+  const potGeo = new THREE.CylinderGeometry(0.42, 0.3, 0.56, 10);
+  const soilGeo = new THREE.CylinderGeometry(0.38, 0.38, 0.04, 10);
+  const bushGeo = new THREE.DodecahedronGeometry(0.48, 1);
+
+  const planterCoords: Array<[number, number]> = [
+    [-10.1, 39], [-10.1, 16], [-10.1, -18], [-10.1, -36],
+    [10.1, 39], [10.1, -18], [10.1, -34],
+  ];
+  planterCoords.forEach(([px, pz], idx) => {
+    const group = new THREE.Group();
+    group.position.set(px, 0, pz);
+
+    const pot = new THREE.Mesh(potGeo, potMat);
+    pot.position.y = 0.28;
+    pot.receiveShadow = true;
+    group.add(pot);
+
+    const soil = new THREE.Mesh(soilGeo, soilMat);
+    soil.position.y = 0.55;
+    group.add(soil);
+
+    const lower = new THREE.Mesh(bushGeo, leafDarkMat);
+    lower.position.y = 0.9;
+    lower.scale.set(1.05, 0.85, 1.05);
+    group.add(lower);
+
+    const upper = new THREE.Mesh(bushGeo, leafBrightMat);
+    upper.position.set(0.05 * ((idx % 2) * 2 - 1), 1.32, 0.04);
+    upper.scale.set(0.72, 0.88, 0.72);
+    group.add(upper);
+
+    scene.add(group);
+    colliders.push({
+      minX: px - 0.42,
+      maxX: px + 0.42,
+      minZ: pz - 0.42,
+      maxZ: pz + 0.42,
+      height: 1.7,
+      label: 'Pot Taman Solo',
+    });
+  });
+
+  // 2. Twin municipal waste bins along Slamet Riyadi curb
+  const binStandMat = new THREE.MeshStandardMaterial({ color: 0x353941, metalness: 0.6, roughness: 0.42 });
+  const binGreenMat = new THREE.MeshStandardMaterial({ color: 0x267847, roughness: 0.45, metalness: 0.15 });
+  const binGoldMat = new THREE.MeshStandardMaterial({ color: 0xd99b26, roughness: 0.45, metalness: 0.15 });
+  const binGeo = new THREE.BoxGeometry(0.28, 0.52, 0.28);
+  const standGeo = new THREE.CylinderGeometry(0.04, 0.05, 0.88, 6);
+
+  const binSpots: Array<[number, number]> = [
+    [-7.85, 36], [7.85, 41], [-7.85, -14], [7.85, -24],
+  ];
+  for (const [bx, bz] of binSpots) {
+    const grp = new THREE.Group();
+    grp.position.set(bx, 0, bz);
+
+    const post = new THREE.Mesh(standGeo, binStandMat);
+    post.position.y = 0.44;
+    grp.add(post);
+
+    const b1 = new THREE.Mesh(binGeo, binGreenMat);
+    b1.position.set(0, 0.58, -0.2);
+    grp.add(b1);
+
+    const b2 = new THREE.Mesh(binGeo, binGoldMat);
+    b2.position.set(0, 0.58, 0.2);
+    grp.add(b2);
+
+    scene.add(grp);
+    colliders.push({
+      minX: bx - 0.34,
+      maxX: bx + 0.34,
+      minZ: bz - 0.38,
+      maxZ: bz + 0.38,
+      height: 0.9,
+      label: 'Tong Sampah',
+    });
+  }
+
+  // 3. Javanese teak sidewalk benches
+  const teakMat = new THREE.MeshStandardMaterial({ color: 0x6b4326, roughness: 0.68 });
+  const ironMat = new THREE.MeshStandardMaterial({ color: 0x26292e, metalness: 0.65, roughness: 0.4 });
+  const benchSpots: Array<[number, number, number]> = [
+    [-10.5, 43, Math.PI / 2],
+    [-10.5, -24, Math.PI / 2],
+    [10.5, -26, -Math.PI / 2],
+  ];
+  for (const [bx, bz, rotY] of benchSpots) {
+    const bench = new THREE.Group();
+    bench.position.set(bx, 0, bz);
+    bench.rotation.y = rotY;
+
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.08, 0.56), teakMat);
+    seat.position.y = 0.46;
+    bench.add(seat);
+
+    const back = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.38, 0.07), teakMat);
+    back.position.set(0, 0.74, -0.24);
+    bench.add(back);
+
+    for (const lx of [-0.72, 0.72]) {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.46, 0.52), ironMat);
+      leg.position.set(lx, 0.23, 0);
+      bench.add(leg);
+    }
+
+    scene.add(bench);
+    colliders.push({
+      minX: bx - 0.45,
+      maxX: bx + 0.45,
+      minZ: bz - 0.95,
+      maxZ: bz + 0.95,
+      height: 0.95,
+      label: 'Bangku Taman',
+    });
+  }
+
+  // 4. Illuminated street-side Solo UMKM & warung blade banners
+  const bannerSpecs: Array<[string, string, number, number, string, string]> = [
+    ['BATIK SOLO', 'Asli Keraton & Khas Jawa', -12.1, 41, '#5e1924', '#f2cf5b'],
+    ['KOPI JAWA', 'Wedang Uwuh & Susu Segar', 12.1, 39, '#1d4430', '#f7d06b'],
+    ['SOTO KWALI', 'Khas Pasar Gede', -12.1, -22, '#1a3958', '#ffd56b'],
+    ['ES DAWET AYU', 'Segar Murah Meriah', 12.1, -22, '#47254a', '#7be8b3'],
+  ];
+  for (const [title, sub, x, z, bg, accent] of bannerSpecs) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 3.6, 8), ironMat);
+    post.position.set(x, 1.8, z);
+    scene.add(post);
+
+    const tex = createSignTexture(title, sub, bg, accent);
+    const mat = new THREE.MeshStandardMaterial({
+      map: tex,
+      emissiveMap: tex,
+      emissive: new THREE.Color(0xffffff),
+      emissiveIntensity: 0.55,
+      roughness: 0.35,
+    });
+    const sign = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.15, 2.25), mat);
+    sign.position.set(x + (x < 0 ? 0.55 : -0.55), 2.85, z);
+    scene.add(sign);
+
+    colliders.push({
+      minX: x - 0.25,
+      maxX: x + 0.25,
+      minZ: z - 0.25,
+      maxZ: z + 0.25,
+      height: 3.6,
+      label: title,
+    });
+  }
+}
+

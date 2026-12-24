@@ -93,8 +93,10 @@ _neck = cyl(0.048, 0.11, z0=1.43, segs=14)
 _head = sphere(0.103, segs=22, rings=14) | scale(0.86, 0.95, 1.1) | add(sphere(0.07, segs=16, rings=10, at=(0, -0.03, -0.052)) | scale(1.08, 1, 0.92)) | add(sphere(0.013, segs=10, rings=6, at=(0, -0.098, -0.012)) | scale(1, 1, 1.15)) | add(sphere(0.020, segs=10, rings=6, at=[(s*0.088, 0, -0.005) for s in (-1, 1)]) | scale(0.45, 1, 1)) | move(0, 0, 1.61)
 _cap = sphere(0.108, segs=22, rings=14) | scale(0.9, 1.0, 1.02) | move(0, 0.012, 1.622) | cut(box(0.4, 0.2, 0.2, at=(0, -0.158, 1.535)))
 _clumps = [sphere(0.028, segs=10, rings=6) | scale(0.8, 1.8, 0.42) | rot(12 + 6*rand(k, seed=5), 0, 6*k - 27) | move(0.07*sin(radians(13*k - 58)), -0.06 + 0.03*abs(sin(radians(13*k - 58))), 1.68) for k in range(1, 8)]
-_eyes = both(sphere(0.012, segs=10, rings=8, at=(0.035, -0.088, 1.618)))
-_brows = both(sphere(0.015, segs=10, rings=6) | scale(1.4, 0.4, 0.3) | rot(0, -8, 0) | move(0.036, -0.088, 1.644))
+_sclera = both(sphere(0.0115, segs=10, rings=8) | scale(1.35, 0.72, 0.78) | move(0.035, -0.083, 1.618))
+_eyes = both(sphere(0.0085, segs=10, rings=8, at=(0.035, -0.089, 1.618)))
+_brows = both(sphere(0.015, segs=10, rings=6) | scale(1.4, 0.4, 0.3) | rot(0, -8, 0) | move(0.036, -0.089, 1.644))
+_mouth = sphere(0.011, segs=10, rings=6) | scale(1.8, 0.55, 0.42) | move(0, -0.095, 1.563)
 
 def ssec(rx, h) = [(rx*cos(radians(a)), h*0.5*(1+sin(radians(a)))) for a in range(0, 360, 24)]
 def place(m, s) = m | rot(90, 0, 0) | move(s*0.10, 0.085, 0.018)
@@ -113,5 +115,7 @@ shoes = join(place(_upper, 1), place(_upper, -1)) | bind(p, ["foot_l", "toes_l",
 soles = join(place(_sole, 1), place(_sole, -1)) | bind(p, ["foot_l", "toes_l", "foot_r", "toes_r"]) | mat("rubber", color="#ece8df", roughness=0.65)
 head = join(_neck, _head) | bind(p, ["neck", "head"]) | mat("skin", color="#b87c58", roughness=0.55)
 hair = join([_cap] + _clumps) | bind(p, "head") | mat("hair", color="#171412", roughness=0.68)
-eyes = _eyes | bind(p, "head") | mat("eye", color="#0f0e0d", roughness=0.1)
+sclera = _sclera | bind(p, "head") | mat("eye_white", color="#ece8df", roughness=0.25)
+eyes = _eyes | bind(p, "head") | mat("eye", color="#0f0e0d", roughness=0.08)
 brows = _brows | bind(p, "head") | mat("hair", color="#171412", roughness=0.68)
+mouth = _mouth | bind(p, "head") | mat("skin_lip", color="#8c543e", roughness=0.62)

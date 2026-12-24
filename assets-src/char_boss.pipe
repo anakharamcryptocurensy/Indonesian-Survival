@@ -68,6 +68,9 @@ _cane = join(
   sphere(0.038, segs=12, rings=8, at=(-0.275, -0.70, 0.94))
 )
 
+_stache = sphere(0.011, segs=8, rings=6) | scale(2.4, 0.52, 0.45) | move(0, -0.104, 1.734)
+_mouth = sphere(0.012, segs=8, rings=6) | scale(1.8, 0.52, 0.40) | move(0, -0.106, 1.716)
+
 def ssec(rx, h) = [(rx*cos(radians(a)), h*0.5*(1+sin(radians(a)))) for a in range(0, 360, 30)]
 def place(m, s) = m | rot(90, 0, 0) | move(s*0.11, 0.095, 0.018)
 _upper = loft([(0, ssec(0.032, 0.082)), (0.04, ssec(0.046, 0.105)), (0.14, ssec(0.050, 0.082)), (0.25, ssec(0.044, 0.048)), (0.28, ssec(0.022, 0.030))], segs=12)
@@ -80,4 +83,6 @@ head = join(_neck, _head) | bind(p, ["neck", "head"]) | mat("skin", color="#bd84
 peci = _peci | bind(p, "head") | mat("fabric", color="#121215", roughness=0.88)
 tie = _tie | bind(p, "chest") | mat("fabric", color="#b81d24", roughness=0.42)
 shades = _shades | bind(p, "head") | mat("gloss", color="#0c0c10", roughness=0.08)
+stache = _stache | bind(p, "head") | mat("hair", color="#221e1c", roughness=0.72)
+mouth = _mouth | bind(p, "head") | mat("skin_lip", color="#915a42", roughness=0.62)
 cane = _cane | bind(p, "hand_r") | mat("gold", color="#deb13c", metallic=0.85, roughness=0.2)

@@ -1,5 +1,16 @@
 import * as THREE from 'three';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { AssetLoader } from './AssetLoader.ts';
+import {
+  AtmosphereController,
+  TIME_MODES,
+  TIME_MODE_LABELS,
+  type TimeOfDayMode,
+} from './Atmosphere.ts';
 import { AudioSynth } from './AudioSynth.ts';
 import { CameraRig } from './CameraRig.ts';
 import { InputController } from './InputController.ts';
@@ -20,12 +31,73 @@ import { GameHUD, type ShopItem } from '../ui/HUD.ts';
 
 const SAVE_KEY = 'indonesian_survival_solo_v1';
 
+const CinematicGradeShader = {
+  uniforms: {
+    tDiffuse: { value: null },
+    uContrast: { value: 1.07 },
+    uSaturation: { value: 1.08 },
+    uVignette: { value: 0.24 },
+    uShadowTint: { value: new THREE.Vector3(0.95, 0.98, 1.06) },
+    uHighlightTint: { value: new THREE.Vector3(1.06, 1.01, 0.93) },
+  },
+  vertexShader: `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: `
+    uniform sampler2D tDiffuse;
+    uniform float uContrast;
+    uniform float uSaturation;
+    uniform float uVignette;
+    uniform vec3 uShadowTint;
+    uniform vec3 uHighlightTint;
+    varying vec2 vUv;
+
+    void main() {
+      vec4 tex = texture2D(tDiffuse, vUv);
+      vec3 col = tex.rgb;
+      float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
+      col = mix(vec3(luma), col, uSaturation);
+      col = (col - 0.5) * uContrast + 0.5;
+      vec3 tint = mix(uShadowTint, uHighlightTint, smoothstep(0.18, 0.82, luma));
+      col *= tint;
+      vec2 d = vUv - 0.5;
+      float vig = 1.0 - smoothstep(0.45, 1.25, length(d) * 1.42) * uVignette;
+      gl_FragColor = vec4(clamp(col * vig, 0.0, 1.0), tex.a);
+    }
+  `,
+};
+
+interface TrafficVehicle {
+  mesh: THREE.Object3D;
+  x: number;
+  z: number;
+  rotY: number;
+  baseSpeed: number;
+  curSpeed: number;
+  dirZ: number;
+  minZ: number;
+  maxZ: number;
+  length: number;
+  headlightMat: THREE.MeshStandardMaterial;
+  taillightMat: THREE.MeshStandardMaterial;
+}
+
 export class GameEngine {
   private canvas: HTMLCanvasElement;
   private renderer: THREE.WebGLRenderer;
+  private composer: EffectComposer;
+  private bloomPass: UnrealBloomPass;
+  private gradePass: ShaderPass;
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
+  private hemiLight: THREE.HemisphereLight;
   private sunLight: THREE.DirectionalLight;
+  private atmosphere: AtmosphereController;
+  private timeIndex = 0;
   private timer: THREE.Timer;
   private assets = new AssetLoader();
   private audio = new AudioSynth();
@@ -43,12 +115,19 @@ export class GameEngine {
   private enemies: EnemyEntity[] = [];
   private citizens: CitizenEntity[] = [];
   private vehicles: VehicleEntity[] = [];
+  private trafficVehicles: TrafficVehicle[] = [];
   private impactFlashes: Array<{ mesh: THREE.Mesh; timer: number; maxTime: number }> = [];
+  private motoHeadlight!: THREE.SpotLight;
+  private motoHeadlightTarget = new THREE.Object3D();
+  private motoBeamCone!: THREE.Mesh;
+  private dustParticles: Array<{ mesh: THREE.Mesh; life: number; maxLife: number; vx: number; vz: number }> = [];
+  private dustSpawnTimer = 0;
 
   private paused = true;
   private hitStopTimer = 0;
   private oknumSpawnTimer = 0;
   private elapsedTime = 0;
+  private frameCount = 0;
   private comboStep = 0;
   private activeAttackClip: CharacterAnimState = 'punch1';
 
@@ -60,18 +139,45 @@ export class GameEngine {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.toneMappingExposure = 1.08;
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x9bc4e2);
-    this.scene.fog = new THREE.FogExp2(0xc8d8e4, 0.0046);
+    this.scene.background = new THREE.Color(0xd29778);
+    this.scene.fog = new THREE.FogExp2(0xc88d73, 0.005);
 
     this.camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.15, 380);
 
-    // Warm Javanese afternoon sky & sun (lean lighting budget for smooth mobile & web FPS)
-    this.scene.add(new THREE.HemisphereLight(0xd9eeff, 0x6b5c47, 1.35));
-    this.sunLight = new THREE.DirectionalLight(0xfff1d6, 2.3);
-    this.sunLight.position.set(22, 34, 18);
+    this.hemiLight = new THREE.HemisphereLight(0xffcca3, 0x4d3a30, 1.18);
+    this.scene.add(this.hemiLight);
+
+    this.sunLight = new THREE.DirectionalLight(0xffb163, 2.65);
+    this.sunLight.position.set(36, 16, 14);
+
+    this.atmosphere = new AtmosphereController(this.renderer, this.scene);
+
+    this.composer = new EffectComposer(this.renderer);
+    this.composer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25));
+    this.composer.setSize(window.innerWidth, window.innerHeight);
+    this.composer.addPass(new RenderPass(this.scene, this.camera));
+
+    this.bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(
+        Math.max(128, Math.round(window.innerWidth * 0.5)),
+        Math.max(128, Math.round(window.innerHeight * 0.5)),
+      ),
+      0.28,
+      0.55,
+      0.9,
+    );
+    const origBloomSetSize = this.bloomPass.setSize.bind(this.bloomPass);
+    this.bloomPass.setSize = (w: number, h: number) => {
+      origBloomSetSize(Math.max(128, Math.round(w * 0.5)), Math.max(128, Math.round(h * 0.5)));
+    };
+    this.composer.addPass(this.bloomPass);
+    this.composer.addPass(new OutputPass());
+
+    this.gradePass = new ShaderPass(CinematicGradeShader);
+    this.composer.addPass(this.gradePass);
     this.sunLight.castShadow = true;
     this.sunLight.shadow.mapSize.set(1024, 1024);
     const sc = this.sunLight.shadow.camera;
@@ -101,6 +207,7 @@ export class GameEngine {
       },
       onResetGame: () => this.startNewGame(),
       onToggleMute: () => this.audio.toggleMute(),
+      onCycleTimeOfDay: () => this.cycleTimeOfDay(),
       onModalChange: (open) => {
         this.paused = open;
         this.input.setBlocked(open);
@@ -114,13 +221,17 @@ export class GameEngine {
   public async init(): Promise<void> {
     await this.assets.preloadAll();
     this.world = buildSoloWorld(this.scene, this.assets);
+    this.atmosphere.initEffects();
+    this.setupMotoHeadlight();
 
     this.playerActor = this.assets.spawnCharacter('char_hero');
     this.scene.add(this.playerActor.root);
 
     this.spawnVehicles();
+    this.spawnTrafficVehicles();
     this.spawnCitizens();
     this.spawnInitialEnemies();
+    this.applyTimeOfDay('sore');
 
     this.syncPlayerMesh();
     this.cameraRig.snapTo(this.player.x, this.player.y, this.player.z);
@@ -139,11 +250,77 @@ export class GameEngine {
           },
           getMission: () => self.missionStage,
           getEnemies: () => self.enemies,
+          setTimeOfDay: (mode: TimeOfDayMode) => self.applyTimeOfDay(mode),
+          getTimeOfDay: () => self.atmosphere.mode,
+          get frameCount() {
+            return self.frameCount;
+          },
         },
       });
     }
 
     this.renderer.setAnimationLoop(() => this.tick());
+  }
+
+  public cycleTimeOfDay(): void {
+    this.timeIndex = (this.timeIndex + 1) % TIME_MODES.length;
+    const mode = TIME_MODES[this.timeIndex];
+    this.applyTimeOfDay(mode);
+    this.hud.showToast(`Suasana: ${TIME_MODE_LABELS[mode]}`);
+  }
+
+  public applyTimeOfDay(mode: TimeOfDayMode): void {
+    this.timeIndex = Math.max(0, TIME_MODES.indexOf(mode));
+    if (this.world?.atmosphereRefs) {
+      this.atmosphere.applyMode(mode, this.hemiLight, this.sunLight, this.world.atmosphereRefs);
+    }
+
+    const shortLabels: Record<TimeOfDayMode, string> = {
+      sore: 'Sore',
+      malam: 'Malam',
+      siang: 'Siang',
+    };
+    this.hud.setTimeOfDayLabel(shortLabels[mode], TIME_MODE_LABELS[mode]);
+
+    if (mode === 'malam') {
+      this.bloomPass.strength = 0.38;
+      this.bloomPass.threshold = 0.82;
+      this.gradePass.uniforms.uContrast.value = 1.1;
+      this.gradePass.uniforms.uSaturation.value = 1.1;
+      this.gradePass.uniforms.uVignette.value = 0.32;
+      (this.gradePass.uniforms.uShadowTint.value as THREE.Vector3).set(0.9, 0.96, 1.1);
+      (this.gradePass.uniforms.uHighlightTint.value as THREE.Vector3).set(1.08, 1.0, 0.9);
+    } else if (mode === 'sore') {
+      this.bloomPass.strength = 0.28;
+      this.bloomPass.threshold = 0.9;
+      this.gradePass.uniforms.uContrast.value = 1.07;
+      this.gradePass.uniforms.uSaturation.value = 1.08;
+      this.gradePass.uniforms.uVignette.value = 0.24;
+      (this.gradePass.uniforms.uShadowTint.value as THREE.Vector3).set(0.95, 0.97, 1.06);
+      (this.gradePass.uniforms.uHighlightTint.value as THREE.Vector3).set(1.08, 1.01, 0.91);
+    } else {
+      this.bloomPass.strength = 0.2;
+      this.bloomPass.threshold = 0.94;
+      this.gradePass.uniforms.uContrast.value = 1.04;
+      this.gradePass.uniforms.uSaturation.value = 1.05;
+      this.gradePass.uniforms.uVignette.value = 0.16;
+      (this.gradePass.uniforms.uShadowTint.value as THREE.Vector3).set(0.97, 0.99, 1.03);
+      (this.gradePass.uniforms.uHighlightTint.value as THREE.Vector3).set(1.03, 1.01, 0.97);
+    }
+
+    const headIntensity = mode === 'malam' ? 3.8 : mode === 'sore' ? 2.1 : 0.4;
+    const tailIntensity = mode === 'malam' ? 2.6 : mode === 'sore' ? 1.5 : 0.6;
+    for (const tv of this.trafficVehicles) {
+      tv.headlightMat.emissiveIntensity = headIntensity;
+      tv.taillightMat.emissiveIntensity = tailIntensity;
+    }
+
+    this.sunLight.position.set(
+      this.player.x + this.atmosphere.sunOffset.x,
+      this.atmosphere.sunOffset.y,
+      this.player.z + this.atmosphere.sunOffset.z,
+    );
+    this.sunLight.target.position.set(this.player.x, 0, this.player.z);
   }
 
   private createInitialPlayer(): PlayerState {
@@ -176,9 +353,17 @@ export class GameEngine {
 
   private setupGlobalListeners(): void {
     window.addEventListener('resize', () => {
+      const pr = Math.min(window.devicePixelRatio, 1.25);
       this.camera.aspect = window.innerWidth / window.innerHeight;
       this.camera.updateProjectionMatrix();
+      this.renderer.setPixelRatio(pr);
       this.renderer.setSize(window.innerWidth, window.innerHeight);
+      this.composer.setPixelRatio(pr);
+      this.composer.setSize(window.innerWidth, window.innerHeight);
+      this.bloomPass.resolution.set(
+        Math.max(128, Math.round(window.innerWidth * 0.5)),
+        Math.max(128, Math.round(window.innerHeight * 0.5)),
+      );
     });
 
     window.addEventListener('keydown', (e) => {
@@ -187,6 +372,8 @@ export class GameEngine {
         this.paused = true;
         this.input.setBlocked(true);
         this.hud.openMapDialog();
+      } else if (e.code === 'KeyT' && !this.hud.isAnyModalOpen() && !this.paused) {
+        this.cycleTimeOfDay();
       } else if (e.code === 'Escape' && !this.hud.isAnyModalOpen() && !this.paused) {
         this.paused = true;
         this.input.setBlocked(true);
@@ -201,6 +388,14 @@ export class GameEngine {
     });
 
     this.canvas.addEventListener('webglcontextrestored', () => {
+      this.atmosphere.recreatePmremOnRestore();
+      const pr = Math.min(window.devicePixelRatio, 1.25);
+      this.composer.setPixelRatio(pr);
+      this.composer.setSize(window.innerWidth, window.innerHeight);
+      this.bloomPass.resolution.set(
+        Math.max(128, Math.round(window.innerWidth * 0.5)),
+        Math.max(128, Math.round(window.innerHeight * 0.5)),
+      );
       if (!this.hud.isAnyModalOpen()) {
         this.paused = false;
       }
@@ -227,6 +422,130 @@ export class GameEngine {
         speed: 0,
         maxSpeed: 16.5,
         occupied: false,
+      });
+    }
+  }
+
+  private setupMotoHeadlight(): void {
+    this.motoHeadlight = new THREE.SpotLight(0xffe7b3, 0, 34, Math.PI / 4.8, 0.58, 1.35);
+    this.motoHeadlight.castShadow = false;
+    this.scene.add(this.motoHeadlight);
+    this.scene.add(this.motoHeadlightTarget);
+    this.motoHeadlight.target = this.motoHeadlightTarget;
+
+    // radiusTop (wide mouth) sits at +Y -> rotates to +Z (forward); radiusBottom (tip) sits at z = 0
+    const coneGeo = new THREE.CylinderGeometry(0.95, 0.06, 5.2, 14, 1, true);
+    coneGeo.rotateX(Math.PI / 2);
+    coneGeo.translate(0, 0, 2.6);
+
+    const posAttr = coneGeo.getAttribute('position') as THREE.BufferAttribute;
+    const colors = new Float32Array(posAttr.count * 3);
+    for (let i = 0; i < posAttr.count; i++) {
+      const z = posAttr.getZ(i);
+      const t = THREE.MathUtils.clamp(1 - z / 5.2, 0, 1);
+      const fade = t * t;
+      colors[i * 3] = fade;
+      colors[i * 3 + 1] = fade * 0.92;
+      colors[i * 3 + 2] = fade * 0.72;
+    }
+    coneGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+    const coneMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.16,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    this.motoBeamCone = new THREE.Mesh(coneGeo, coneMat);
+    this.motoBeamCone.rotation.order = 'YXZ';
+    this.motoBeamCone.visible = false;
+    this.scene.add(this.motoBeamCone);
+  }
+
+  private spawnTrafficVehicles(): void {
+    const specs: Array<{
+      asset: 'mobil_indo' | 'motor_bebek';
+      paint?: string;
+      x: number;
+      z: number;
+      dirZ: number;
+      speed: number;
+      minZ: number;
+      maxZ: number;
+      length: number;
+    }> = [
+      { asset: 'mobil_indo', paint: '#6e7d8f', x: 2.25, z: 18, dirZ: -1, speed: 6.2, minZ: -62, maxZ: 62, length: 4.1 },
+      { asset: 'mobil_indo', paint: '#7c2329', x: -2.65, z: -24, dirZ: 1, speed: 5.5, minZ: -62, maxZ: 62, length: 4.1 },
+      { asset: 'motor_bebek', x: 3.3, z: -12, dirZ: -1, speed: 7.4, minZ: -62, maxZ: 62, length: 2.0 },
+    ];
+
+    for (const spec of specs) {
+      const mesh = spec.paint
+        ? this.assets.spawnProp(spec.asset, { car_paint: spec.paint })
+        : this.assets.spawnProp(spec.asset);
+      const rotY = spec.dirZ < 0 ? Math.PI : 0;
+      mesh.position.set(spec.x, 0, spec.z);
+      mesh.rotation.y = rotY;
+
+      // Measure unrotated local bounds to fit glowing headlights and taillights cleanly
+      const bounds = new THREE.Box3().setFromObject(mesh);
+      const size = new THREE.Vector3();
+      bounds.getSize(size);
+
+      const headlightMat = new THREE.MeshStandardMaterial({
+        color: 0xfff8de,
+        emissive: 0xffe49c,
+        emissiveIntensity: 2.1,
+        roughness: 0.2,
+      });
+      const taillightMat = new THREE.MeshStandardMaterial({
+        color: 0xff5a5a,
+        emissive: 0xff2222,
+        emissiveIntensity: 1.5,
+        roughness: 0.25,
+      });
+
+      const localFrontZ = size.z * 0.5 - 0.02;
+      const localRearZ = -size.z * 0.5 + 0.02;
+      if (spec.asset === 'mobil_indo') {
+        const lampGeo = new THREE.BoxGeometry(0.24, 0.12, 0.06);
+        const lampX = size.x * 0.34;
+        const headY = size.y * 0.38;
+        const tailY = size.y * 0.44;
+        for (const sx of [-lampX, lampX]) {
+          const hl = new THREE.Mesh(lampGeo, headlightMat);
+          hl.position.set(sx, headY, localFrontZ);
+          mesh.add(hl);
+          const tl = new THREE.Mesh(lampGeo, taillightMat);
+          tl.position.set(sx, tailY, localRearZ);
+          mesh.add(tl);
+        }
+      } else {
+        const bikeHead = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.11, 0.06), headlightMat);
+        bikeHead.position.set(0, size.y * 0.62, localFrontZ);
+        mesh.add(bikeHead);
+        const bikeTail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.09, 0.05), taillightMat);
+        bikeTail.position.set(0, size.y * 0.56, localRearZ);
+        mesh.add(bikeTail);
+      }
+
+      this.scene.add(mesh);
+      this.trafficVehicles.push({
+        mesh,
+        x: spec.x,
+        z: spec.z,
+        rotY,
+        baseSpeed: spec.speed,
+        curSpeed: spec.speed,
+        dirZ: spec.dirZ,
+        minZ: spec.minZ,
+        maxZ: spec.maxZ,
+        length: spec.length,
+        headlightMat,
+        taillightMat,
       });
     }
   }
@@ -557,7 +876,12 @@ export class GameEngine {
       this.updateStep(simDt, rawDt);
     }
 
-    this.renderer.render(this.scene, this.camera);
+    if (this.world?.atmosphereRefs) {
+      this.atmosphere.update(this.paused ? rawDt * 0.4 : rawDt, this.elapsedTime, this.player.x, this.player.z, this.world.atmosphereRefs);
+    }
+
+    this.composer.render();
+    this.frameCount += 1;
   }
 
   private updateStep(dt: number, realDt: number): void {
@@ -593,10 +917,13 @@ export class GameEngine {
       }
     }
 
-    if (this.player.inVehicleId) {
-      const moto = this.vehicles.find((v) => v.id === this.player.inVehicleId)!;
-      this.updateVehicleDrive(moto, snap.moveX, snap.moveY, snap.dodgePressed, dt);
-      this.audio.updateMotorSound(true, moto.speed / moto.maxSpeed);
+    const ridingMoto = this.player.inVehicleId
+      ? this.vehicles.find((v) => v.id === this.player.inVehicleId) ?? null
+      : null;
+
+    if (ridingMoto) {
+      this.updateVehicleDrive(ridingMoto, snap.moveX, snap.moveY, snap.dodgePressed, dt);
+      this.audio.updateMotorSound(true, ridingMoto.speed / ridingMoto.maxSpeed);
     } else {
       this.audio.updateMotorSound(false, 0);
       this.updateFootMovement(snap, dt);
@@ -608,17 +935,24 @@ export class GameEngine {
       this.handleInteract(nearbyInteract);
     }
 
-    // Update Citizens, Enemies & Impact Rings
+    // Update Citizens, City Traffic, Enemies, Dust & Impact Rings
     this.updateCitizens(dt);
+    this.updateTrafficVehicles(dt);
     this.updateEnemies(dt);
     this.updateWantedSystem(dt);
     this.updateImpactFlashes(realDt);
+    this.updateDustParticles(realDt);
 
-    // Sync visuals, shadow frustum & beacon
+    // Sync visuals, headlight, shadow frustum & beacon
     this.syncPlayerMesh();
+    this.updateMotoHeadlight(ridingMoto);
     this.playerActor.mixer?.update(dt);
 
-    this.sunLight.position.set(this.player.x + 22, 34, this.player.z + 18);
+    this.sunLight.position.set(
+      this.player.x + this.atmosphere.sunOffset.x,
+      this.atmosphere.sunOffset.y,
+      this.player.z + this.atmosphere.sunOffset.z,
+    );
     this.sunLight.target.position.set(this.player.x, 0, this.player.z);
 
     const targetPos = this.getMissionTargetPos();
@@ -811,6 +1145,18 @@ export class GameEngine {
     moto.mesh.position.set(moto.x, 0, moto.z);
     moto.mesh.rotation.y = moto.rotY;
     moto.mesh.rotation.z = -steerInput * Math.min(1, Math.abs(moto.speed) / 10) * 0.18;
+
+    this.dustSpawnTimer -= dt;
+    if (Math.abs(moto.speed) > 6.5 && this.dustSpawnTimer <= 0) {
+      this.dustSpawnTimer = 0.09;
+      this.spawnDustPuff(
+        moto.x - Math.sin(moto.rotY) * 0.9,
+        0.16,
+        moto.z - Math.cos(moto.rotY) * 0.9,
+        -vx * 0.12,
+        -vz * 0.12,
+      );
+    }
 
     this.player.x = moto.x;
     this.player.y = 0;
@@ -1392,6 +1738,116 @@ export class GameEngine {
         fx.mesh.scale.setScalar(s);
         fx.mesh.lookAt(this.camera.position);
         (fx.mesh.material as THREE.MeshBasicMaterial).opacity = (1 - p) * 0.92;
+      }
+    }
+  }
+
+  private updateTrafficVehicles(dt: number): void {
+    for (const tv of this.trafficVehicles) {
+      let targetSpeed = tv.baseSpeed;
+
+      // Politely brake if player is on or near this traffic lane ahead
+      const playerDz = (this.player.z - tv.z) * tv.dirZ;
+      if (Math.abs(this.player.x - tv.x) < 2.25 && playerDz > -0.6 && playerDz < tv.length * 0.5 + 5.2) {
+        targetSpeed = 0;
+      }
+
+      // Yield to any idle parked vehicle ahead
+      for (const pv of this.vehicles) {
+        if (pv.occupied) continue;
+        const pvDz = (pv.z - tv.z) * tv.dirZ;
+        if (Math.abs(pv.x - tv.x) < 1.9 && pvDz > 0 && pvDz < tv.length * 0.5 + 4.2) {
+          targetSpeed = 0;
+          break;
+        }
+      }
+
+      // Maintain safe following gap behind other moving traffic
+      for (const other of this.trafficVehicles) {
+        if (other === tv || Math.abs(other.x - tv.x) > 1.8) continue;
+        const otherDz = (other.z - tv.z) * tv.dirZ;
+        if (otherDz > 0 && otherDz < tv.length * 0.5 + 5.8) {
+          targetSpeed = Math.min(targetSpeed, other.curSpeed);
+        }
+      }
+
+      tv.curSpeed = THREE.MathUtils.lerp(tv.curSpeed, targetSpeed, 1 - Math.exp(-5.5 * dt));
+      tv.z += tv.curSpeed * tv.dirZ * dt;
+
+      if (tv.dirZ < 0 && tv.z < tv.minZ) {
+        tv.z = tv.maxZ;
+      } else if (tv.dirZ > 0 && tv.z > tv.maxZ) {
+        tv.z = tv.minZ;
+      }
+
+      tv.mesh.position.set(tv.x, 0, tv.z);
+    }
+  }
+
+  private updateMotoHeadlight(moto: VehicleEntity | null): void {
+    if (!moto) {
+      this.motoHeadlight.intensity = 0;
+      this.motoBeamCone.visible = false;
+      return;
+    }
+
+    const fwdX = Math.sin(moto.rotY);
+    const fwdZ = Math.cos(moto.rotY);
+    const mode = this.atmosphere.mode;
+
+    this.motoHeadlight.position.set(moto.x + fwdX * 0.62, 0.9, moto.z + fwdZ * 0.62);
+    this.motoHeadlightTarget.position.set(moto.x + fwdX * 11, 0.12, moto.z + fwdZ * 11);
+    this.motoHeadlight.intensity = mode === 'malam' ? 20 : mode === 'sore' ? 10 : 2.4;
+
+    const coneMat = this.motoBeamCone.material as THREE.MeshBasicMaterial;
+    if (mode === 'siang') {
+      this.motoBeamCone.visible = false;
+    } else {
+      this.motoBeamCone.visible = true;
+      coneMat.opacity = mode === 'malam' ? 0.24 : 0.11;
+      this.motoBeamCone.position.set(moto.x + fwdX * 0.62, 0.86, moto.z + fwdZ * 0.62);
+      this.motoBeamCone.rotation.y = moto.rotY;
+      this.motoBeamCone.rotation.x = 0.09;
+      this.motoBeamCone.rotation.z = moto.mesh.rotation.z * 0.5;
+    }
+  }
+
+  private spawnDustPuff(x: number, y: number, z: number, vx: number, vz: number): void {
+    if (this.dustParticles.length >= 16) return;
+    const mat = new THREE.MeshBasicMaterial({
+      color: this.atmosphere.mode === 'malam' ? 0x7b889c : 0xc4b59b,
+      transparent: true,
+      opacity: 0.36,
+      depthWrite: false,
+    });
+    const mesh = new THREE.Mesh(new THREE.DodecahedronGeometry(0.14, 0), mat);
+    mesh.position.set(x + (Math.random() - 0.5) * 0.18, y, z + (Math.random() - 0.5) * 0.18);
+    this.scene.add(mesh);
+    this.dustParticles.push({
+      mesh,
+      life: 0,
+      maxLife: 0.38,
+      vx: vx + (Math.random() - 0.5) * 0.6,
+      vz: vz + (Math.random() - 0.5) * 0.6,
+    });
+  }
+
+  private updateDustParticles(dt: number): void {
+    for (let i = this.dustParticles.length - 1; i >= 0; i--) {
+      const p = this.dustParticles[i];
+      p.life += dt;
+      const t = p.life / p.maxLife;
+      if (t >= 1) {
+        this.scene.remove(p.mesh);
+        p.mesh.geometry.dispose();
+        (p.mesh.material as THREE.Material).dispose();
+        this.dustParticles.splice(i, 1);
+      } else {
+        p.mesh.position.x += p.vx * dt;
+        p.mesh.position.y += dt * 0.65;
+        p.mesh.position.z += p.vz * dt;
+        p.mesh.scale.setScalar(1 + t * 2.1);
+        (p.mesh.material as THREE.MeshBasicMaterial).opacity = (1 - t) * 0.36;
       }
     }
   }
