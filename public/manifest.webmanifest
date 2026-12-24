@@ -1,0 +1,10 @@
+{
+  "name": "Indonesian Survival — Solo Menuju Istana",
+  "short_name": "IndoSurvival",
+  "description": "Game petualangan survival 3D ala GTA San Andreas berlatar Kota Solo menuju Jakarta.",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#171614",
+  "theme_color": "#171614"
+}

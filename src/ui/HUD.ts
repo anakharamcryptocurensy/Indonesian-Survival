@@ -149,7 +149,9 @@ export class GameHUD {
     onModalChange: (open: boolean) => void;
     hasSave: boolean;
   }) {
-    if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) {
+    const isCoarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    const isCompactLandscape = window.innerWidth <= 940 && window.innerHeight <= 540;
+    if (isCoarse || isCompactLandscape) {
       this.setTouchMode(true);
     }
 
@@ -159,16 +161,31 @@ export class GameHUD {
     }
 
     document.getElementById('btn-start-new')!.addEventListener('click', () => {
+      if (isCoarse) void this.enterLandscapeFullscreen();
       this.hideTitle();
       handlers.onStartNew();
     });
     continueBtn.addEventListener('click', () => {
+      if (isCoarse) void this.enterLandscapeFullscreen();
       this.hideTitle();
       handlers.onContinue();
     });
 
     document.getElementById('btn-touch-toggle')!.addEventListener('click', () => {
       this.setTouchMode(!this.touchMode);
+    });
+
+    document.getElementById('btn-fullscreen')!.addEventListener('click', () => {
+      void this.toggleFullscreenLandscape();
+    });
+
+    const rotateOverlay = document.getElementById('rotate-overlay');
+    document.getElementById('btn-force-landscape')?.addEventListener('click', () => {
+      void this.enterLandscapeFullscreen();
+      rotateOverlay?.classList.add('dismissed');
+    });
+    document.getElementById('btn-dismiss-rotate')?.addEventListener('click', () => {
+      rotateOverlay?.classList.add('dismissed');
     });
 
     document.getElementById('btn-map')!.addEventListener('click', () => {
@@ -204,6 +221,38 @@ export class GameHUD {
     }
 
     this.renderShopItems(handlers.onBuyItem);
+  }
+
+  public async enterLandscapeFullscreen(): Promise<void> {
+    try {
+      if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+        await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+      }
+    } catch {
+      // Ignore if fullscreen is blocked by embed/browser policy
+    }
+    try {
+      const orientation = screen.orientation as ScreenOrientation & {
+        lock?: (o: 'landscape' | 'landscape-primary') => Promise<void>;
+      };
+      if (orientation?.lock) {
+        await orientation.lock('landscape');
+      }
+    } catch {
+      // Ignore on desktop or browsers without orientation.lock support
+    }
+  }
+
+  public async toggleFullscreenLandscape(): Promise<void> {
+    if (document.fullscreenElement) {
+      try {
+        await document.exitFullscreen();
+      } catch {
+        // ignore
+      }
+    } else {
+      await this.enterLandscapeFullscreen();
+    }
   }
 
   public isAnyModalOpen(): boolean {
@@ -402,20 +451,20 @@ export class GameHUD {
       this.interactPrompt.classList.remove('hidden');
       if (interactKeyEl) interactKeyEl.textContent = 'E';
       this.interactText.textContent = nearbyInteractable.label;
-      this.touchInteractBtn.classList.remove('hidden');
+      this.touchInteractBtn.classList.remove('is-inactive');
     } else if (nearbyVehicle && !player.inVehicleId) {
       this.interactPrompt.classList.remove('hidden');
       if (interactKeyEl) interactKeyEl.textContent = 'F';
       this.interactText.textContent = 'Naik Motor Bebek';
-      this.touchInteractBtn.classList.add('hidden');
+      this.touchInteractBtn.classList.add('is-inactive');
     } else if (player.inVehicleId) {
       this.interactPrompt.classList.remove('hidden');
       if (interactKeyEl) interactKeyEl.textContent = 'F';
       this.interactText.textContent = 'Turun dari Motor';
-      this.touchInteractBtn.classList.add('hidden');
+      this.touchInteractBtn.classList.add('is-inactive');
     } else {
       this.interactPrompt.classList.add('hidden');
-      this.touchInteractBtn.classList.add('hidden');
+      this.touchInteractBtn.classList.add('is-inactive');
     }
 
     this.drawMinimap(player, enemies, vehicles, targetPos);

@@ -6,11 +6,16 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
+    <meta name="theme-color" content="#171614" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta
       name="description"
       content="Indonesian Survival — Game petualangan survival 3D ala GTA San Andreas berlatar Kota Solo menuju Jakarta."
     />
     <title>Indonesian Survival — Solo Menuju Istana</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="data:," />
   </head>
   <body>
@@ -77,11 +82,14 @@
           </div>
         </section>
 
-        <!-- Top Right: Minimap + Mission Tracker + Quick Controls -->
+        <!-- Top Right: Toolbar + Minimap + Mission Tracker -->
         <section class="hud-top-right" aria-label="Peta dan Misi">
           <div class="toolbar-actions">
             <button type="button" id="btn-touch-toggle" class="hud-btn" title="Mode Kontrol Sentuh HP">
               HP Touch
+            </button>
+            <button type="button" id="btn-fullscreen" class="hud-btn" title="Layar Penuh Landscape">
+              Layar Penuh
             </button>
             <button type="button" id="btn-map" class="hud-btn" title="Peta Solo - Jakarta">
               Peta (M)
@@ -94,16 +102,18 @@
             </button>
           </div>
 
-          <div class="minimap-frame">
-            <canvas id="minimap-canvas" width="144" height="144" aria-label="Peta mini Kota Solo"></canvas>
-            <span class="minimap-compass" aria-hidden="true">U</span>
-          </div>
+          <div class="hud-right-body">
+            <article class="mission-card" aria-live="polite">
+              <div class="mission-tag" id="mission-chapter">BABAK 1 · KOTA SOLO</div>
+              <h2 class="mission-title" id="mission-title">Perut Kosong di Slamet Riyadi</h2>
+              <p class="mission-desc" id="mission-desc">Kerja angkut karung di Pasar Gede untuk membeli makan di Angkringan.</p>
+            </article>
 
-          <article class="mission-card" aria-live="polite">
-            <div class="mission-tag" id="mission-chapter">BABAK 1 · KOTA SOLO</div>
-            <h2 class="mission-title" id="mission-title">Perut Kosong di Slamet Riyadi</h2>
-            <p class="mission-desc" id="mission-desc">Kerja angkut karung di Pasar Gede untuk membeli makan di Angkringan.</p>
-          </article>
+            <div class="minimap-frame">
+              <canvas id="minimap-canvas" width="144" height="144" aria-label="Peta mini Kota Solo"></canvas>
+              <span class="minimap-compass" aria-hidden="true">U</span>
+            </div>
+          </div>
         </section>
 
         <!-- Bottom Center: Contextual Interaction Prompt -->
@@ -121,7 +131,7 @@
           </div>
 
           <div class="touch-buttons">
-            <button type="button" id="touch-interact" class="touch-btn touch-interact hidden">AKSI</button>
+            <button type="button" id="touch-interact" class="touch-btn touch-interact is-inactive">AKSI</button>
             <button type="button" id="touch-vehicle" class="touch-btn touch-vehicle">MOTOR</button>
             <button type="button" id="touch-sprint" class="touch-btn touch-sprint">LARI</button>
             <button type="button" id="touch-dodge" class="touch-btn touch-dodge">HINDAR</button>
@@ -142,6 +152,26 @@
           <span><b>Seret Mouse</b> Kamera</span>
         </div>
       </div>
+
+      <!-- Portrait Orientation Guard for Touch Phones -->
+      <aside id="rotate-overlay" class="rotate-overlay" aria-labelledby="rotate-title">
+        <div class="rotate-card">
+          <div class="rotate-icon" aria-hidden="true">📱↻</div>
+          <h2 id="rotate-title">Putar Ponsel ke Posisi Landscape</h2>
+          <p>
+            <strong>Indonesian Survival</strong> dirancang untuk layar horizontal (landscape) agar kontrol jempol,
+            kamera GTA, dan minimap Kota Solo terasa lega dan nyaman.
+          </p>
+          <div class="rotate-actions">
+            <button type="button" id="btn-force-landscape" class="btn-primary">
+              Masuk Layar Penuh Landscape
+            </button>
+            <button type="button" id="btn-dismiss-rotate" class="btn-secondary">
+              Tetap Lanjutkan
+            </button>
+          </div>
+        </div>
+      </aside>
 
       <!-- Toast Region (popover="manual" notifications + screen reader region) -->
       <p class="visually-hidden">Notifikasi Permainan</p>
@@ -172,9 +202,9 @@
             </button>
           </div>
           <div class="title-footer">
-            <span>Mode Web Prototipe (Siap Porting APK Android)</span>
+            <span>Mode Ponsel Landscape &amp; Desktop</span>
             <span>·</span>
-            <span>Kontrol: Keyboard/Mouse &amp; Layar Sentuh</span>
+            <span>Kontrol: Layar Sentuh &amp; Keyboard/Mouse</span>
           </div>
         </div>
       </section>

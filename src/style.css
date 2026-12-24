@@ -310,6 +310,14 @@
     border-color: var(--gold);
   }
 
+  .hud-right-body {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.5rem;
+    pointer-events: none;
+  }
+
   .minimap-frame {
     position: relative;
     width: 126px;
@@ -320,6 +328,7 @@
     overflow: hidden;
     box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
     pointer-events: auto;
+    flex-shrink: 0;
   }
 
   #minimap-canvas {
@@ -430,8 +439,8 @@
 
   .joystick-zone {
     position: fixed;
-    bottom: max(1rem, env(safe-area-inset-bottom, 0px));
-    left: max(1rem, env(safe-area-inset-left, 0px));
+    bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+    left: max(0.75rem, env(safe-area-inset-left, 0px));
     width: 146px;
     height: 146px;
     display: grid;
@@ -441,43 +450,46 @@
   }
 
   .joystick-base {
-    width: 118px;
-    height: 118px;
+    width: 116px;
+    height: 116px;
     border-radius: 50%;
-    border: 2px solid rgba(227, 184, 96, 0.45);
-    background: rgba(20, 17, 14, 0.52);
+    border: 2px solid rgba(227, 184, 96, 0.48);
+    background: rgba(20, 17, 14, 0.54);
     display: grid;
     place-items: center;
     position: relative;
   }
 
   .joystick-knob {
-    width: 50px;
-    height: 50px;
+    width: 48px;
+    height: 48px;
     border-radius: 50%;
     background: radial-gradient(circle at 35% 35%, #f2cf7e, #b8822b);
-    border: 2px solid rgba(255, 255, 255, 0.65);
+    border: 2px solid rgba(255, 255, 255, 0.68);
     transform: translate(0px, 0px);
     pointer-events: none;
   }
 
   .touch-buttons {
     position: fixed;
-    bottom: max(1rem, env(safe-area-inset-bottom, 0px));
-    right: max(1rem, env(safe-area-inset-right, 0px));
+    bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+    right: max(0.75rem, env(safe-area-inset-right, 0px));
     display: grid;
     grid-template-columns: repeat(3, minmax(56px, auto));
-    gap: 0.55rem;
+    grid-template-areas:
+      "aksi motor lari"
+      "hindar tendang pukul";
+    gap: 0.48rem;
     pointer-events: auto;
     align-items: end;
   }
 
   .touch-btn {
-    min-block-size: 54px;
+    min-block-size: 52px;
     min-inline-size: 58px;
     border-radius: 14px;
     border: 1.5px solid rgba(255, 255, 255, 0.25);
-    background: rgba(26, 22, 18, 0.82);
+    background: rgba(26, 22, 18, 0.84);
     color: var(--text-main);
     font-size: 0.68rem;
     font-weight: 800;
@@ -490,18 +502,40 @@
     border-color: var(--gold);
   }
 
-  .touch-attack {
-    background: rgba(185, 41, 43, 0.88);
-    border-color: #f08a7e;
+  .touch-interact {
+    grid-area: aksi;
+    background: rgba(45, 138, 86, 0.92);
+    border-color: #82e39e;
+  }
+
+  .touch-interact.is-inactive {
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .touch-vehicle {
+    grid-area: motor;
+  }
+
+  .touch-sprint {
+    grid-area: lari;
+  }
+
+  .touch-dodge {
+    grid-area: hindar;
   }
 
   .touch-heavy {
-    background: rgba(201, 106, 27, 0.86);
+    grid-area: tendang;
+    background: rgba(201, 106, 27, 0.88);
   }
 
-  .touch-interact {
-    background: rgba(45, 138, 86, 0.92);
-    border-color: #82e39e;
+  .touch-attack {
+    grid-area: pukul;
+    min-block-size: 56px;
+    min-inline-size: 64px;
+    background: rgba(185, 41, 43, 0.9);
+    border-color: #f08a7e;
   }
 }
 
@@ -627,7 +661,8 @@
     background: var(--surface-solid);
     color: var(--text-main);
     width: min(520px, 92dvw);
-    max-height: 88dvh;
+    max-height: 90dvh;
+    overflow-y: auto;
     box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75);
   }
 
@@ -714,6 +749,59 @@
     align-items: center;
   }
 
+  .rotate-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    box-sizing: border-box;
+    background: rgba(16, 14, 12, 0.95);
+    backdrop-filter: blur(8px);
+    padding: 1rem;
+    place-items: center;
+  }
+
+  @media (orientation: portrait) and (pointer: coarse) {
+    .rotate-overlay:not(.dismissed) {
+      display: grid;
+    }
+  }
+
+  .rotate-card {
+    box-sizing: border-box;
+    inline-size: min(360px, 100%);
+    max-inline-size: 100%;
+    background: var(--surface-solid);
+    border: 1px solid rgba(227, 184, 96, 0.45);
+    border-radius: 16px;
+    padding: 1.25rem 1.1rem;
+    text-align: center;
+    display: grid;
+    gap: 0.8rem;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
+  }
+
+  .rotate-icon {
+    font-size: 2.3rem;
+    line-height: 1;
+  }
+
+  .rotate-card h2 {
+    font-size: 1.15rem;
+    color: var(--gold);
+  }
+
+  .rotate-card p {
+    font-size: 0.85rem;
+    line-height: 1.45;
+    color: var(--text-muted);
+  }
+
+  .rotate-actions {
+    display: grid;
+    gap: 0.55rem;
+  }
+
   @media (max-width: 640px) {
     .route-map {
       grid-template-columns: 1fr;
@@ -728,36 +816,116 @@
   }
 
   @media (max-height: 540px) {
+    .title-screen {
+      padding: 0.65rem;
+      overflow-y: auto;
+    }
+    .title-card {
+      padding: 0.85rem 1.15rem;
+      gap: 0.5rem;
+      border-radius: 14px;
+    }
+    .game-title {
+      font-size: clamp(1.35rem, 3.6vw, 2rem);
+    }
+    .game-subtitle {
+      font-size: 0.86rem;
+    }
+    .title-story {
+      padding: 0.45rem 0.75rem;
+      font-size: 0.76rem;
+      line-height: 1.38;
+    }
+    .btn-primary,
+    .btn-secondary,
+    .btn-danger {
+      min-block-size: 40px;
+      padding: 0.45rem 0.95rem;
+      font-size: 0.82rem;
+    }
+    .modal-shell {
+      padding: 0.8rem 1rem;
+      gap: 0.6rem;
+    }
     .hud-top-left {
-      padding: 0.45rem 0.65rem;
+      box-sizing: border-box;
+      padding: 0.38rem 0.55rem;
+      gap: 0.18rem;
+      width: min(194px, 30dvw);
+    }
+    .location-badge {
+      font-size: 0.66rem;
+    }
+    .stat-row {
+      grid-template-columns: 3.1rem 1fr 1.65rem;
+      font-size: 0.59rem;
+    }
+    .economy-row {
+      font-size: 0.66rem;
+    }
+    .money-pill {
+      font-size: 0.74rem;
+    }
+    .support-pill {
+      font-size: 0.64rem;
+    }
+    .toolbar-actions {
       gap: 0.25rem;
-      width: min(240px, 38dvw);
+    }
+    .hud-right-body {
+      flex-direction: row;
+      align-items: flex-start;
+      gap: 0.4rem;
     }
     .minimap-frame {
-      width: 84px;
-      height: 84px;
+      width: 78px;
+      height: 78px;
     }
     .mission-card {
-      width: min(230px, 34dvw);
-      padding: 0.4rem 0.6rem;
+      box-sizing: border-box;
+      width: min(180px, 27dvw);
+      padding: 0.36rem 0.5rem;
+    }
+    .mission-tag {
+      font-size: 0.55rem;
+    }
+    .mission-title {
+      font-size: 0.72rem;
     }
     .mission-desc {
       display: none;
     }
     .hud-btn {
-      min-block-size: 36px;
-      padding: 0.25rem 0.5rem;
-      font-size: 0.7rem;
+      min-block-size: 44px;
+      min-inline-size: 44px;
+      padding: 0.22rem 0.45rem;
+      font-size: 0.64rem;
+    }
+    .joystick-zone {
+      width: 132px;
+      height: 126px;
+    }
+    .joystick-base {
+      width: 104px;
+      height: 104px;
+    }
+    .joystick-knob {
+      width: 44px;
+      height: 44px;
     }
     .touch-btn {
-      min-block-size: 46px;
+      min-block-size: 44px;
       min-inline-size: 52px;
       font-size: 0.64rem;
     }
+    .touch-attack {
+      min-block-size: 48px;
+      min-inline-size: 58px;
+    }
     .interact-prompt {
-      bottom: max(1rem, env(safe-area-inset-bottom, 0px));
+      bottom: max(0.85rem, env(safe-area-inset-bottom, 0px));
       padding: 0.35rem 0.75rem;
-      font-size: 0.75rem;
+      font-size: 0.74rem;
     }
   }
 
