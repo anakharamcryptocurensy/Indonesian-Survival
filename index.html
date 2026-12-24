@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta
+      name="description"
+      content="Indonesian Survival — Game petualangan survival 3D ala GTA San Andreas berlatar Kota Solo menuju Jakarta."
+    />
+    <title>Indonesian Survival — Solo Menuju Istana</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <main id="game-shell">
+      <canvas
+        id="game-canvas"
+        role="img"
+        aria-label="Dunia 3D Indonesian Survival berlatar Kota Solo"
+        tabindex="0"
+      ></canvas>
+
+      <!-- HUD Overlay -->
+      <div id="hud" class="hud hidden" aria-label="Status Permainan">
+        <!-- Top Left: Player Survival & Wanted Status -->
+        <section class="hud-panel hud-top-left" aria-label="Status Pemain">
+          <div class="location-badge">
+            <span class="dot-live" aria-hidden="true"></span>
+            <span id="hud-location">Jl. Slamet Riyadi — Kota Solo</span>
+          </div>
+
+          <div class="stat-bars">
+            <div class="stat-row">
+              <span class="stat-label">DARAH</span>
+              <div class="bar-track" role="progressbar" aria-label="Darah" aria-valuemin="0" aria-valuemax="100" id="bar-hp-track">
+                <div class="bar-fill bar-hp" id="bar-hp"></div>
+              </div>
+              <span class="stat-val" id="val-hp">100</span>
+            </div>
+            <div class="stat-row">
+              <span class="stat-label">KENYANG</span>
+              <div class="bar-track" role="progressbar" aria-label="Kenyang" aria-valuemin="0" aria-valuemax="100" id="bar-hunger-track">
+                <div class="bar-fill bar-hunger" id="bar-hunger"></div>
+              </div>
+              <span class="stat-val" id="val-hunger">80</span>
+            </div>
+            <div class="stat-row">
+              <span class="stat-label">TENAGA</span>
+              <div class="bar-track" role="progressbar" aria-label="Tenaga" aria-valuemin="0" aria-valuemax="100" id="bar-stamina-track">
+                <div class="bar-fill bar-stamina" id="bar-stamina"></div>
+              </div>
+              <span class="stat-val" id="val-stamina">100</span>
+            </div>
+          </div>
+
+          <div class="economy-row">
+            <div class="money-pill" id="hud-money">Rp 5.000</div>
+            <div class="support-pill" id="hud-support">Dukungan Warga: 5%</div>
+          </div>
+
+          <div class="wanted-row" id="hud-wanted" aria-label="Tingkat Buronan Oknum">
+            <span class="wanted-label">DPO OKNUM</span>
+            <span class="wanted-stars" id="wanted-stars" aria-live="polite">☆☆☆</span>
+          </div>
+        </section>
+
+        <!-- Top Center: Boss Health Bar (only during Boss Fight) -->
+        <section id="boss-hud" class="boss-hud hidden" aria-label="Status Bos Wilayah">
+          <div class="boss-title-row">
+            <span id="boss-name">JURAGAN KARTONO — PENGUASA BAYANGAN SOLO</span>
+            <span id="boss-phase">FASE 1</span>
+          </div>
+          <div class="boss-bar-track">
+            <div class="boss-bar-fill" id="boss-hp-fill"></div>
+          </div>
+        </section>
+
+        <!-- Top Right: Minimap + Mission Tracker + Quick Controls -->
+        <section class="hud-top-right" aria-label="Peta dan Misi">
+          <div class="toolbar-actions">
+            <button type="button" id="btn-touch-toggle" class="hud-btn" title="Mode Kontrol Sentuh HP">
+              HP Touch
+            </button>
+            <button type="button" id="btn-map" class="hud-btn" title="Peta Solo - Jakarta">
+              Peta (M)
+            </button>
+            <button type="button" id="btn-audio" class="hud-btn" title="Suara">
+              Suara
+            </button>
+            <button type="button" id="btn-pause" class="hud-btn" title="Menu & Bantuan (Esc)">
+              Menu
+            </button>
+          </div>
+
+          <div class="minimap-frame">
+            <canvas id="minimap-canvas" width="144" height="144" aria-label="Peta mini Kota Solo"></canvas>
+            <span class="minimap-compass" aria-hidden="true">U</span>
+          </div>
+
+          <article class="mission-card" aria-live="polite">
+            <div class="mission-tag" id="mission-chapter">BABAK 1 · KOTA SOLO</div>
+            <h2 class="mission-title" id="mission-title">Perut Kosong di Slamet Riyadi</h2>
+            <p class="mission-desc" id="mission-desc">Kerja angkut karung di Pasar Gede untuk membeli makan di Angkringan.</p>
+          </article>
+        </section>
+
+        <!-- Bottom Center: Contextual Interaction Prompt -->
+        <div id="interact-prompt" class="interact-prompt hidden" role="status" aria-live="polite">
+          <kbd class="prompt-key" id="interact-key">E</kbd>
+          <span id="interact-text">Bicara dengan Pak Karjo</span>
+        </div>
+
+        <!-- Bottom Left & Right: Virtual Touch Controls (Auto on mobile or toggled) -->
+        <div id="touch-controls" class="touch-controls hidden" aria-label="Kontrol Sentuh">
+          <div id="joystick-zone" class="joystick-zone" aria-label="Joystick Gerak">
+            <div class="joystick-base">
+              <div id="joystick-knob" class="joystick-knob"></div>
+            </div>
+          </div>
+
+          <div class="touch-buttons">
+            <button type="button" id="touch-interact" class="touch-btn touch-interact hidden">AKSI</button>
+            <button type="button" id="touch-vehicle" class="touch-btn touch-vehicle">MOTOR</button>
+            <button type="button" id="touch-sprint" class="touch-btn touch-sprint">LARI</button>
+            <button type="button" id="touch-dodge" class="touch-btn touch-dodge">HINDAR</button>
+            <button type="button" id="touch-heavy" class="touch-btn touch-heavy">TENDANG</button>
+            <button type="button" id="touch-attack" class="touch-btn touch-attack">PUKUL</button>
+          </div>
+        </div>
+
+        <!-- Subtle keyboard hint for desktop -->
+        <div id="desktop-hints" class="desktop-hints">
+          <span><b>WASD</b> Gerak</span>
+          <span><b>Shift</b> Lari</span>
+          <span><b>Klik/J</b> Pukul</span>
+          <span><b>K</b> Tendang</span>
+          <span><b>Spasi</b> Hindar</span>
+          <span><b>F</b> Motor</span>
+          <span><b>E</b> Aksi</span>
+          <span><b>Seret Mouse</b> Kamera</span>
+        </div>
+      </div>
+
+      <!-- Toast Region (popover="manual" notifications + screen reader region) -->
+      <p class="visually-hidden">Notifikasi Permainan</p>
+      <div id="toast-region" class="toast-region" popover="manual" role="region" aria-label="Notifikasi Permainan" aria-live="polite"></div>
+
+      <!-- Title / Start Overlay -->
+      <section id="title-screen" class="title-screen" aria-labelledby="game-main-title">
+        <div class="title-backdrop"></div>
+        <div class="title-card">
+          <p class="title-kicker">REPUBLIK NUSANTARA · PROTOTIPE WILAYAH 1</p>
+          <h1 id="game-main-title" class="game-title">INDONESIAN SURVIVAL</h1>
+          <p class="game-subtitle">
+            Dari Rakyat Jelata di Kota Solo Menuju Revolusi Istana Jakarta
+          </p>
+          <div class="title-story">
+            <p>
+              Kamu memulai hidup dari nol di tepi <strong>Jalan Slamet Riyadi, Solo</strong> dengan dompet tipis dan perut keroncongan.
+              Di negeri yang dikuasai kartel proyek dan oknum bayaran, satu-satunya cara mengubah nasib adalah bertahan hidup,
+              merebut hati rakyat, dan menumbangkan para penguasa korup wilayah demi wilayah hingga ke <strong>Jakarta</strong>.
+            </p>
+          </div>
+          <div class="title-actions">
+            <button type="button" id="btn-start-new" class="btn-primary">
+              Mulai Petualangan Baru
+            </button>
+            <button type="button" id="btn-continue" class="btn-secondary hidden">
+              Lanjutkan Permainan Tersimpan
+            </button>
+          </div>
+          <div class="title-footer">
+            <span>Mode Web Prototipe (Siap Porting APK Android)</span>
+            <span>·</span>
+            <span>Kontrol: Keyboard/Mouse &amp; Layar Sentuh</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Native Modal Dialogs -->
+      <dialog id="shop-dialog" aria-labelledby="shop-dialog-title">
+        <div class="modal-shell">
+          <header class="modal-header">
+            <h1 id="shop-dialog-title">Angkringan Hik Pak Karjo — Solo</h1>
+            <form method="dialog">
+              <button type="submit" value="close" class="modal-close" aria-label="Tutup">✕</button>
+            </form>
+          </header>
+          <p class="modal-sub" id="shop-wallet-info">Uangmu: Rp 5.000 · Kenyang: 80%</p>
+          <div class="shop-list" id="shop-items"></div>
+          <footer class="modal-footer">
+            <form method="dialog">
+              <button type="submit" value="close" class="btn-secondary">Kembali ke Jalan</button>
+            </form>
+          </footer>
+        </div>
+      </dialog>
+
+      <dialog id="map-dialog" aria-labelledby="map-dialog-title">
+        <div class="modal-shell modal-wide">
+          <header class="modal-header">
+            <h1 id="map-dialog-title">Peta Revolusi: Solo → Jakarta</h1>
+            <form method="dialog">
+              <button type="submit" value="close" class="modal-close" aria-label="Tutup">✕</button>
+            </form>
+          </header>
+          <div class="route-map" id="route-progress">
+            <div class="route-node active" id="route-solo">
+              <span class="route-badge">WILAYAH 1 · AKTIF</span>
+              <strong>Kota Surakarta (Solo)</strong>
+              <p>Jl. Slamet Riyadi, Pasar Gede, Angkringan, Balai Kota</p>
+              <small id="route-solo-status">Bos: Juragan Kartono (Belum Kalah)</small>
+            </div>
+            <div class="route-arrow" aria-hidden="true">→</div>
+            <div class="route-node locked" id="route-pantura">
+              <span class="route-badge">WILAYAH 2 · TAHAP LANJUT</span>
+              <strong>Semarang / Pantura</strong>
+              <p>Pelabuhan Kartel &amp; Gudang Logistik Nasional</p>
+              <small>Buka setelah membebaskan Kota Solo</small>
+            </div>
+            <div class="route-arrow" aria-hidden="true">→</div>
+            <div class="route-node locked" id="route-jakarta">
+              <span class="route-badge">TUJUAN AKHIR</span>
+              <strong>DKI Jakarta — Istana</strong>
+              <p>Sudirman–Thamrin, Parlemen &amp; Revolusi Kursi Presiden</p>
+              <small>Bos Akhir: Presiden Petahana &amp; Oligarki</small>
+            </div>
+          </div>
+          <div class="legend-grid">
+            <div><span class="leg-dot leg-player"></span> Posisimu (Satria)</div>
+            <div><span class="leg-dot leg-mission"></span> Target Misi Aktif</div>
+            <div><span class="leg-dot leg-food"></span> Angkringan Pak Karjo</div>
+            <div><span class="leg-dot leg-motor"></span> Motor Bebek</div>
+            <div><span class="leg-dot leg-enemy"></span> Preman / Oknum</div>
+            <div><span class="leg-dot leg-boss"></span> Balai Kota (Bos Solo)</div>
+          </div>
+          <footer class="modal-footer">
+            <form method="dialog">
+              <button type="submit" value="close" class="btn-primary">Lanjutkan Bermain</button>
+            </form>
+          </footer>
+        </div>
+      </dialog>
+
+      <dialog id="pause-dialog" aria-labelledby="pause-dialog-title">
+        <div class="modal-shell">
+          <header class="modal-header">
+            <h1 id="pause-dialog-title">Menu &amp; Panduan Kontrol</h1>
+            <form method="dialog">
+              <button type="submit" value="close" class="modal-close" aria-label="Tutup">✕</button>
+            </form>
+          </header>
+          <div class="controls-grid">
+            <div><strong>Gerak</strong><span>W A S D / Panah / Joystick Kiri</span></div>
+            <div><strong>Lari Cepat</strong><span>Shift / Tombol LARI</span></div>
+            <div><strong>Pukul Cepat</strong><span>Klik Kiri / J / Tombol PUKUL</span></div>
+            <div><strong>Tendang Kuat</strong><span>K / Tombol TENDANG</span></div>
+            <div><strong>Menghindar / Rem</strong><span>Spasi / Tombol HINDAR</span></div>
+            <div><strong>Naik / Turun Motor</strong><span>F / Tombol MOTOR</span></div>
+            <div><strong>Interaksi / Kerja / Makan</strong><span>E / Tombol AKSI</span></div>
+            <div><strong>Putar Kamera</strong><span>Seret Mouse / Sentuh Layar</span></div>
+          </div>
+          <footer class="modal-footer modal-actions-row">
+            <button type="button" id="btn-save-now" class="btn-secondary">Simpan Progres</button>
+            <button type="button" id="btn-reset-game" class="btn-danger">Ulang Dari Awal</button>
+            <form method="dialog">
+              <button type="submit" value="close" class="btn-primary">Lanjut Main</button>
+            </form>
+          </footer>
+        </div>
+      </dialog>
+
+      <dialog id="outcome-dialog" aria-labelledby="outcome-dialog-title">
+        <div class="modal-shell">
+          <header class="modal-header">
+            <h1 id="outcome-dialog-title">Hasil Pertarungan</h1>
+          </header>
+          <p id="outcome-message" class="modal-sub"></p>
+          <div id="outcome-stats" class="outcome-stats"></div>
+          <footer class="modal-footer modal-actions-row">
+            <button type="button" id="btn-outcome-primary" class="btn-primary">Lanjutkan</button>
+            <button type="button" id="btn-outcome-restart" class="btn-secondary">Mulai Ulang</button>
+          </footer>
+        </div>
+      </dialog>
+    </main>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

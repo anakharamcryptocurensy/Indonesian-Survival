@@ -1,0 +1,35 @@
+# Pendopo Joglo Balai Kota Solo (Markas Penguasa Wilayah Solo)
+flat()
+# Lantai panggung berundak batu alam
+base = join(
+  box(16.0, 14.0, 0.35, z0=0),
+  box(14.2, 12.2, 0.35, z0=0.35)
+) | mat("stone", color="#9c968b", roughness=0.92)
+
+# Tiang Soko Guru tengah + tiang keliling kayu jati
+_inner_cols = [cyl(0.22, 4.4, z0=0.7, segs=8, at=(x, y, 0)) for x in (-2.4, 2.4) for y in (-2.2, 2.2)]
+_outer_cols = [cyl(0.16, 3.3, z0=0.7, segs=8, at=(x, y, 0)) for x in (-5.8, -2.0, 2.0, 5.8) for y in (-4.8, 4.8)]
+_side_cols = [cyl(0.16, 3.3, z0=0.7, segs=8, at=(x, y, 0)) for x in (-5.8, 5.8) for y in (-1.6, 1.6)]
+pillars = join(_inner_cols, _outer_cols, _side_cols) | mat("wood", color="#522f18", roughness=0.75)
+
+# Balok tumpang sari & daftar atap
+beams = join(
+  box(12.2, 10.2, 0.25, z0=3.9),
+  box(5.4, 5.0, 0.45, z0=5.0)
+) | mat("wood", color="#693c1f", roughness=0.78)
+
+# Atap Joglo bertingkat genteng terakota khas Jawa
+roof = join(
+  loft([
+    [(-7.6, -6.4, 3.95), (7.6, -6.4, 3.95), (7.6, 6.4, 3.95), (-7.6, 6.4, 3.95)],
+    [(-3.4, -3.0, 5.65), (3.4, -3.0, 5.65), (3.4, 3.0, 5.65), (-3.4, 3.0, 5.65)]
+  ]),
+  cone(4.2, 0.25, 3.1, z0=5.65, segs=4) | rot(0, 0, 45),
+  box(2.2, 0.22, 0.28, z0=8.65)
+) | mat("clay", color="#9c4228", roughness=0.85)
+
+# Ornamen emas puncak Joglo (mustaka)
+crown = join(
+  box(0.32, 0.32, 0.45, z0=8.85),
+  cone(0.24, 0.02, 0.55, z0=9.3, segs=8)
+) | mat("gold", color="#deb03a", metallic=0.85, roughness=0.25)

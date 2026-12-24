@@ -1,0 +1,46 @@
+# Motor Bebek Nusantara (~1.9m panjang, hadap -Y untuk game Three.js)
+smooth(35)
+def wheel_at(y_pos) = [
+  torus(0.24, 0.048, segs=24, rings=10, axis=x) | move(0, y_pos, 0.285),
+  cyl(0.18, 0.06, axis=x, segs=14, at=(0, y_pos, 0.285)),
+  cyl(0.045, 0.14, axis=x, segs=10, at=(0, y_pos, 0.285))
+]
+_w_front = wheel_at(-0.62)
+_w_rear = wheel_at(0.62)
+
+tyres = join(_w_front[0], _w_rear[0]) | mat("rubber", color="#18191c", roughness=0.88)
+rims = join(_w_front[1], _w_rear[1], _w_front[2], _w_rear[2]) | mat("aluminum", color="#bfc4cc", roughness=0.35, metallic=0.8)
+
+# Rangka & bodi utama motor bebek
+_body_main = join(
+  box(0.28, 0.72, 0.24, at=(0, 0.35, 0.60)) | bevel(all, 0.05, segs=2),
+  box(0.24, 0.42, 0.14, at=(0, -0.05, 0.43)) | bevel(all, 0.03),
+  box(0.26, 0.26, 0.48, at=(0, -0.36, 0.66)) | rot(-18, 0, 0) | bevel(all, 0.04),
+  box(0.14, 0.28, 0.14, at=(0, -0.58, 0.56)) | rot(-25, 0, 0) | bevel(all, 0.02)
+)
+body_red = _body_main | mat("paint", color="#c42525", metallic=0.35, roughness=0.3, clearcoat=0.8)
+
+# Sayap depan putih khas motor bebek klasik Indonesia
+_fairing = join(
+  box(0.46, 0.12, 0.46, at=(0, -0.34, 0.62)) | rot(-18, 0, 0) | bevel(all, 0.03),
+  box(0.18, 0.30, 0.08, at=(0, -0.60, 0.54)) | rot(-22, 0, 0) | bevel(all, 0.02)
+)
+fairing = _fairing | mat("paint", color="#f0ece3", roughness=0.35, clearcoat=0.6)
+
+# Jok panjang hitam
+seat = box(0.26, 0.68, 0.12, at=(0, 0.26, 0.75)) | bevel(all, 0.045, segs=2) | mat("leather", color="#1b1c1f", roughness=0.75)
+
+# Garis/behel belakang, fork depan, setang & knalpot
+_metal_parts = join(
+  tube([(0.06, -0.46, 0.88), (0.06, -0.54, 0.56), (0.06, -0.62, 0.285)], 0.022, segs=8) | mirror(x),
+  tube([(-0.34, -0.41, 0.99), (-0.18, -0.44, 0.97), (0, -0.44, 0.96), (0.18, -0.44, 0.97), (0.34, -0.41, 0.99)], 0.018, segs=8),
+  tube([(0.12, 0.06, 0.34), (0.15, 0.28, 0.26), (0.15, 0.78, 0.34)], [0.02, 0.025, 0.038], segs=10),
+  tube([(-0.12, 0.68, 0.74), (-0.12, 0.78, 0.75), (0.12, 0.78, 0.75), (0.12, 0.68, 0.74)], 0.014, segs=8),
+  box(0.04, 0.22, 0.22, at=(0, 0.05, 0.38)) | bevel(all, 0.02)
+)
+metal = _metal_parts | mat("chrome", color="#c9ced6", metallic=0.85, roughness=0.25)
+
+# Lampu depan, lampu belakang, plat nomor
+headlight = box(0.16, 0.08, 0.11, at=(0, -0.48, 0.95)) | bevel(all, 0.02) | mat("neon", color="#fff1c4", emissive="#ffe599", emission=3.5)
+taillight = box(0.14, 0.06, 0.08, at=(0, 0.73, 0.68)) | bevel(all, 0.015) | mat("neon", color="#ff3b30", emissive="#d92018", emission=2.0)
+plate = box(0.18, 0.02, 0.10, at=(0, 0.74, 0.50)) | mat("plastic", color="#16171a", roughness=0.6)

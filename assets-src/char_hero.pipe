@@ -1,0 +1,38 @@
+# Protagonis: Satria (Pemuda Solo, mulai dari nol)
+clips("idle", "walk", "run", "jump", "attack")
+smooth(50)
+rig = skeleton("biped", 1.7, names="humanoid", root=true,
+  arm_l=(0.18, 0.0, 1.36), forearm_l=(0.24, 0.0, 1.12), hand_l=(0.28, -0.01, 0.88), fingers_l=(0.30, -0.02, 0.79))
+p = cycle(rig, clip)
+
+def both(m) = m | mirror(x)
+def limb(a, b, r0, r1) = tube([a, b], [r0, r1], segs=10) | add(sphere(r0, segs=10, rings=6, at=a))
+
+_torso = loft([
+  [(0.15*cos(2*pi*i/16), 0.10*sin(2*pi*i/16), 0.86) for i in range(16)],
+  [(0.17*cos(2*pi*i/16), 0.11*sin(2*pi*i/16), 1.08) for i in range(16)],
+  [(0.19*cos(2*pi*i/16), 0.12*sin(2*pi*i/16), 1.35) for i in range(16)],
+  [(0.08*cos(2*pi*i/16), 0.07*sin(2*pi*i/16), 1.44) for i in range(16)]
+])
+_sleeve = both(limb((0.17, 0.0, 1.36), (0.21, 0.0, 1.24), 0.058, 0.048))
+_forearm = both(limb((0.21, 0.0, 1.24), (0.28, -0.01, 0.88), 0.046, 0.036))
+_hand = both(sphere(0.042, segs=10, rings=6, at=(0.285, -0.015, 0.84)))
+_hips = revolve([(0, 0.80), (0.16, 0.82), (0.17, 0.96), (0, 0.96)], segs=14) | scale(1, 0.68, 1)
+_thigh = both(limb((0.09, 0, 0.88), (0.09, 0, 0.48), 0.078, 0.058))
+_shin = both(limb((0.09, 0, 0.48), (0.09, 0.01, 0.09), 0.056, 0.042))
+_shoe = both(box(0.095, 0.22, 0.075, z0=0) | bevel(all, 0.02) | move(0.09, -0.04, 0))
+_neck = cyl(0.048, 0.11, z0=1.42, segs=10)
+_head = sphere(0.115, segs=16, rings=12) | scale(0.92, 1.0, 1.1) | move(0, -0.005, 1.60)
+_hair = sphere(0.122, segs=14, rings=10) | scale(0.96, 1.04, 0.92) | move(0, 0.015, 1.64) | cut(box(0.3, 0.2, 0.2, at=(0, -0.11, 1.56)))
+_eyes = both(sphere(0.014, segs=8, rings=6, at=(0.038, -0.105, 1.61)))
+_bandana = torus(0.048, 0.012, segs=14, rings=6) | move(0.23, 0.0, 1.18)
+
+shirt = join(_torso, _sleeve) | remesh(0.032) | bind(p) | mat("fabric", color="#b8292b", roughness=0.85)
+arms = _forearm | bind(p) | mat("skin", color="#b67a56", roughness=0.65)
+hands = _hand | bind(p, ["hand_l", "hand_r"]) | mat("skin", color="#b67a56", roughness=0.65)
+bandana = _bandana | bind(p, "arm_l") | mat("fabric", color="#f2efe9", roughness=0.8)
+pants = join(_hips, _thigh, _shin) | remesh(0.032) | bind(p) | mat("fabric", color="#243044", roughness=0.9)
+shoes = _shoe | bind(p, ["foot_l", "toes_l", "foot_r", "toes_r"]) | mat("leather", color="#2c2420", roughness=0.6)
+head = join(_neck, _head) | bind(p, ["neck", "head"]) | mat("skin", color="#b67a56", roughness=0.6)
+hair = _hair | bind(p, "head") | mat("hair", color="#181615", roughness=0.85)
+eyes = _eyes | bind(p, "head") | mat("eye", color="#111111", roughness=0.15)

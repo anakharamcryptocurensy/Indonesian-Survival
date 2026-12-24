@@ -1,0 +1,39 @@
+# Bos Wilayah Solo: Juragan Kartono (Penguasa Bayangan — jas gelap, dasi merah, tongkat komando emas)
+clips("idle", "walk", "run", "attack")
+smooth(50)
+rig = skeleton("biped", 1.92, names="humanoid", root=true,
+  arm_l=(0.22, 0.0, 1.54), forearm_l=(0.28, 0.0, 1.25), hand_l=(0.33, -0.01, 0.98), fingers_l=(0.35, -0.02, 0.89),
+  add=[("weapon_r", (-0.33, -0.01, 0.96), (-0.33, -0.45, 0.96), "hand_r", "socket")])
+p = cycle(rig, clip)
+
+def both(m) = m | mirror(x)
+def limb(a, b, r0, r1) = tube([a, b], [r0, r1], segs=10) | add(sphere(r0, segs=10, rings=6, at=a))
+
+_torso = loft([
+  [(0.20*cos(2*pi*i/16), 0.14*sin(2*pi*i/16), 0.96) for i in range(16)],
+  [(0.24*cos(2*pi*i/16), 0.16*sin(2*pi*i/16), 1.22) for i in range(16)],
+  [(0.25*cos(2*pi*i/16), 0.15*sin(2*pi*i/16), 1.54) for i in range(16)],
+  [(0.10*cos(2*pi*i/16), 0.09*sin(2*pi*i/16), 1.63) for i in range(16)]
+])
+_sleeves = both(limb((0.21, 0.0, 1.54), (0.33, -0.01, 0.98), 0.068, 0.048))
+_hand = both(sphere(0.050, segs=10, rings=6, at=(0.335, -0.015, 0.94)))
+_hips = revolve([(0, 0.89), (0.20, 0.91), (0.21, 1.06), (0, 1.06)], segs=14) | scale(1, 0.72, 1)
+_thigh = both(limb((0.11, 0, 0.98), (0.11, 0, 0.53), 0.095, 0.070))
+_shin = both(limb((0.11, 0, 0.53), (0.11, 0.01, 0.10), 0.068, 0.050))
+_shoe = both(box(0.11, 0.25, 0.09, z0=0) | bevel(all, 0.02) | move(0.11, -0.04, 0))
+_neck = cyl(0.062, 0.12, z0=1.60, segs=10)
+_head = sphere(0.132, segs=16, rings=12) | scale(0.95, 1.02, 1.08) | move(0, -0.005, 1.80)
+_peci = box(0.18, 0.22, 0.11, at=(0, 0.01, 1.91)) | bevel(all, 0.03)
+_tie = box(0.06, 0.03, 0.38, at=(0, -0.145, 1.38))
+_shades = box(0.17, 0.04, 0.04, at=(0, -0.13, 1.82))
+_cane = join(cyl(0.026, 0.72) | rot(90, 0, 0) | move(-0.335, -0.32, 0.94), sphere(0.045, at=(-0.335, -0.68, 0.94)))
+
+suit = join(_torso, _sleeves) | remesh(0.034) | bind(p) | mat("fabric", color="#1b1f29", roughness=0.55)
+pants = join(_hips, _thigh, _shin) | remesh(0.034) | bind(p) | mat("fabric", color="#161922", roughness=0.6)
+shoes = _shoe | bind(p, ["foot_l", "toes_l", "foot_r", "toes_r"]) | mat("leather", color="#121010", roughness=0.35)
+hands = _hand | bind(p, ["hand_l", "hand_r"]) | mat("skin", color="#bd845e", roughness=0.6)
+head = join(_neck, _head) | bind(p, ["neck", "head"]) | mat("skin", color="#bd845e", roughness=0.55)
+peci = _peci | bind(p, "head") | mat("fabric", color="#121215", roughness=0.9)
+tie = _tie | bind(p, "chest") | mat("fabric", color="#b81d24", roughness=0.45)
+shades = _shades | bind(p, "head") | mat("gloss", color="#0c0c10", roughness=0.1)
+cane = _cane | bind(p, "hand_r") | mat("gold", color="#deb13c", metallic=0.85, roughness=0.2)

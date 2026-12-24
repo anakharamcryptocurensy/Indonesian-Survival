@@ -1,0 +1,37 @@
+# Gerobak Angkringan Hik Solo + Bangku Dingklik + Terpal Biru + Ceret Wedangan
+flat()
+_cart_base = join(
+  box(2.1, 0.85, 0.72, z0=0.45),
+  box(2.2, 0.92, 0.06, z0=1.15),
+  [box(0.06, 0.06, 1.35, z0=0.85, at=(x, y, 0)) for x in (-0.98, 0.98) for y in (-0.38, 0.38)],
+  box(0.08, 0.08, 0.45, z0=0, at=(-0.92, 0.32, 0)) | mirror(y),
+  # Bangku panjang kayu (dingklik) di depan gerobak
+  box(1.75, 0.34, 0.05, z0=0.40, at=(0, -0.92, 0)),
+  [box(0.06, 0.30, 0.40, z0=0, at=(x, -0.92, 0)) for x in (-0.72, 0.72)]
+)
+wood = _cart_base | mat("wood", color="#7a4b2a", roughness=0.82)
+
+# Roda gerobak kiri-kanan
+_wheel_ring = torus(0.38, 0.035, segs=16, rings=6, axis=x) | move(1.10, 0.15, 0.38)
+_spokes = [box(0.03, 0.04, 0.74, at=(1.10, 0.15, 0.38)) | rot(30*i, 0, 0, origin=(1.10, 0.15, 0.38)) for i in range(6)]
+wheels = join(_wheel_ring, _spokes) | mirror(x) | mat("wood", color="#52311b", roughness=0.85)
+
+# Etalase kaca nasi kucing & gorengan
+showcase = box(0.95, 0.56, 0.44, z0=1.21, at=(-0.45, 0, 0)) | mat("glass", color="#cfe8f5", roughness=0.12, transmission=0.4)
+
+# Ceret wedangan (teko aluminium) di atas tungku
+kettle = join(
+  cyl(0.14, 0.28, z0=1.22, segs=12, at=(0.55, 0.1, 0)),
+  cyl(0.14, 0.24, z0=1.22, segs=12, at=(0.82, -0.1, 0)),
+  box(0.35, 0.35, 0.10, z0=1.18, at=(0.68, 0, 0))
+) | mat("aluminum", color="#c6ccd4", metallic=0.85, roughness=0.25)
+
+# Terpal biru khas angkringan Solo
+tarp = join(
+  box(2.55, 1.35, 0.06, z0=2.16) | rot(6, 0, 0),
+  box(2.55, 0.04, 0.35, at=(0, -0.66, 2.02)),
+  box(2.55, 0.04, 0.35, at=(0, 0.66, 2.02))
+) | mat("fabric", color="#1b5fa8", roughness=0.85)
+
+# Lampu bohlam hangat khas hik malam/sore
+lamp = sphere(0.08, segs=10, rings=8, at=(0, -0.35, 1.98)) | mat("neon", color="#ffdd88", emissive="#ffbe44", emission=4.5)

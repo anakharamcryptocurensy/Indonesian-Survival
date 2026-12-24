@@ -1,0 +1,35 @@
+# Preman Pasar Solo (kaos hitam tanpa lengan, ikat kepala merah, celana gelap)
+clips("idle", "walk", "run", "attack")
+smooth(50)
+rig = skeleton("biped", 1.78, names="humanoid", root=true,
+  arm_l=(0.19, 0.0, 1.42), forearm_l=(0.25, 0.0, 1.16), hand_l=(0.29, -0.01, 0.91), fingers_l=(0.31, -0.02, 0.82))
+p = cycle(rig, clip)
+
+def both(m) = m | mirror(x)
+def limb(a, b, r0, r1) = tube([a, b], [r0, r1], segs=10) | add(sphere(r0, segs=10, rings=6, at=a))
+
+_torso = loft([
+  [(0.16*cos(2*pi*i/16), 0.11*sin(2*pi*i/16), 0.90) for i in range(16)],
+  [(0.19*cos(2*pi*i/16), 0.12*sin(2*pi*i/16), 1.14) for i in range(16)],
+  [(0.22*cos(2*pi*i/16), 0.13*sin(2*pi*i/16), 1.42) for i in range(16)],
+  [(0.09*cos(2*pi*i/16), 0.08*sin(2*pi*i/16), 1.50) for i in range(16)]
+])
+_arms = both(limb((0.18, 0.0, 1.42), (0.29, -0.01, 0.91), 0.062, 0.040))
+_hand = both(sphere(0.046, segs=10, rings=6, at=(0.295, -0.015, 0.87)))
+_hips = revolve([(0, 0.84), (0.17, 0.86), (0.18, 1.00), (0, 1.00)], segs=14) | scale(1, 0.70, 1)
+_thigh = both(limb((0.095, 0, 0.92), (0.095, 0, 0.50), 0.084, 0.062))
+_shin = both(limb((0.095, 0, 0.50), (0.095, 0.01, 0.09), 0.060, 0.044))
+_shoe = both(box(0.10, 0.23, 0.08, z0=0) | bevel(all, 0.02) | move(0.095, -0.04, 0))
+_neck = cyl(0.055, 0.11, z0=1.48, segs=10)
+_head = sphere(0.12, segs=16, rings=12) | scale(0.94, 1.0, 1.08) | move(0, -0.005, 1.67)
+_headband = torus(0.118, 0.022, segs=16, rings=6) | scale(0.96, 1.04, 1.0) | move(0, 0, 1.72)
+_eyes = both(sphere(0.014, segs=8, rings=6, at=(0.04, -0.11, 1.68)))
+
+vest = _torso | remesh(0.032) | bind(p) | mat("leather", color="#1f1f24", roughness=0.6)
+arms = _arms | bind(p) | mat("skin", color="#a36a48", roughness=0.65)
+hands = _hand | bind(p, ["hand_l", "hand_r"]) | mat("skin", color="#a36a48", roughness=0.65)
+pants = join(_hips, _thigh, _shin) | remesh(0.032) | bind(p) | mat("fabric", color="#2d2622", roughness=0.9)
+shoes = _shoe | bind(p, ["foot_l", "toes_l", "foot_r", "toes_r"]) | mat("leather", color="#171514", roughness=0.6)
+head = join(_neck, _head) | bind(p, ["neck", "head"]) | mat("skin", color="#a36a48", roughness=0.6)
+headband = _headband | bind(p, "head") | mat("fabric", color="#9e1b1e", roughness=0.8)
+eyes = _eyes | bind(p, "head") | mat("eye", color="#111111", roughness=0.15)

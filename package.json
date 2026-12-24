@@ -1,0 +1,20 @@
+{
+  "name": "indonesian-survival",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Indonesian Survival — Game petualangan survival 3D ala GTA San Andreas berlatar Kota Solo menuju Jakarta",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.0"
+  }
+}

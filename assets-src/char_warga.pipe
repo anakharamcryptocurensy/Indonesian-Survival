@@ -1,0 +1,39 @@
+# Warga Solo / Pedagang Pasar (kemeja cokelat batik, celana gelap, topi/blangkon)
+clips("idle", "walk", "run")
+smooth(50)
+rig = skeleton("biped", 1.68, names="humanoid", root=true,
+  arm_l=(0.175, 0.0, 1.34), forearm_l=(0.235, 0.0, 1.10), hand_l=(0.275, -0.01, 0.87), fingers_l=(0.295, -0.02, 0.78))
+p = cycle(rig, clip)
+
+def both(m) = m | mirror(x)
+def limb(a, b, r0, r1) = tube([a, b], [r0, r1], segs=10) | add(sphere(r0, segs=10, rings=6, at=a))
+
+_torso = loft([
+  [(0.15*cos(2*pi*i/16), 0.10*sin(2*pi*i/16), 0.85) for i in range(16)],
+  [(0.17*cos(2*pi*i/16), 0.11*sin(2*pi*i/16), 1.07) for i in range(16)],
+  [(0.185*cos(2*pi*i/16), 0.115*sin(2*pi*i/16), 1.34) for i in range(16)],
+  [(0.08*cos(2*pi*i/16), 0.07*sin(2*pi*i/16), 1.42) for i in range(16)]
+])
+_sleeves = both(limb((0.17, 0.0, 1.34), (0.21, 0.0, 1.22), 0.055, 0.045))
+_forearm = both(limb((0.21, 0.0, 1.22), (0.275, -0.01, 0.87), 0.044, 0.035))
+_hand = both(sphere(0.040, segs=10, rings=6, at=(0.28, -0.015, 0.83)))
+_hips = revolve([(0, 0.79), (0.16, 0.81), (0.17, 0.95), (0, 0.95)], segs=14) | scale(1, 0.68, 1)
+_thigh = both(limb((0.088, 0, 0.87), (0.088, 0, 0.47), 0.076, 0.056))
+_shin = both(limb((0.088, 0, 0.47), (0.088, 0.01, 0.09), 0.055, 0.040))
+_shoe = both(box(0.095, 0.21, 0.07, z0=0) | bevel(all, 0.02) | move(0.088, -0.04, 0))
+_neck = cyl(0.048, 0.11, z0=1.40, segs=10)
+_head = sphere(0.112, segs=16, rings=12) | scale(0.92, 1.0, 1.08) | move(0, -0.005, 1.58)
+_blangkon = join(
+  sphere(0.118, segs=16, rings=10) | scale(0.96, 1.05, 0.85) | move(0, 0.01, 1.62) | cut(box(0.3, 0.3, 0.2, at=(0, 0, 1.50))),
+  sphere(0.038, segs=10, rings=8, at=(0, 0.12, 1.60))
+)
+_eyes = both(sphere(0.013, segs=8, rings=6, at=(0.036, -0.102, 1.59)))
+
+shirt = join(_torso, _sleeves) | remesh(0.032) | bind(p) | mat("fabric", color="#8c542b", roughness=0.85)
+arms = _forearm | bind(p) | mat("skin", color="#b07450", roughness=0.65)
+hands = _hand | bind(p, ["hand_l", "hand_r"]) | mat("skin", color="#b07450", roughness=0.65)
+pants = join(_hips, _thigh, _shin) | remesh(0.032) | bind(p) | mat("fabric", color="#2d3338", roughness=0.9)
+shoes = _shoe | bind(p, ["foot_l", "toes_l", "foot_r", "toes_r"]) | mat("leather", color="#402b1d", roughness=0.7)
+head = join(_neck, _head) | bind(p, ["neck", "head"]) | mat("skin", color="#b07450", roughness=0.6)
+blangkon = _blangkon | bind(p, "head") | mat("fabric", color="#3a291e", roughness=0.85)
+eyes = _eyes | bind(p, "head") | mat("eye", color="#111111", roughness=0.15)
