@@ -279,6 +279,7 @@ export class GameEngine {
         __GAME_DEBUG__: {
           renderer: this.renderer,
           scene: this.scene,
+          camera: this.camera,
           get player() {
             return self.player;
           },

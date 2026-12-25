@@ -9,13 +9,18 @@ import {
   SOLO_ROADS,
   isPointOnRoadOrCanal,
 } from './SoloMapData.ts';
+import { patchWorldWeatherShader } from './Shaders.ts';
 import {
   createAsphaltTextures,
   createCourtyardTextures,
+  createGraffitiMuralTexture,
   createGroundTextures,
   createRiverWaterTextures,
   createSidewalkTextures,
   createSignTexture,
+  createWarungBannerTexture,
+  createZebraCrossTexture,
+  getMaterialPbrBank,
 } from './Textures.ts';
 import type { ColliderBox, InteractableZone, WeaponId, WeaponPickupEntity } from './types.ts';
 
@@ -556,10 +561,19 @@ export function buildSoloWorld(scene: THREE.Scene, assets: AssetLoader): SoloWor
   bataraKresnaMesh.position.set(-45, 0.04, 32.8);
   scene.add(bataraKresnaMesh);
 
+  // Cadangkan footprint PKL, tambal ban, & tembok mural sebelum pohon Trembesi ditempatkan
+  registerFootprint(31.5, 41.4, 4.5, 3.8);
+  registerFootprint(28.8, -22.5, 4.0, 3.5);
+  registerFootprint(-18.5, 14.2, 4.0, 3.5);
+  registerFootprint(8.0, 8.2, 3.6, 4.2);
+
   // Pohon Trembesi & Lampu PJU InstancedMesh seluruh ruas jalan utama Kota Solo
   const { streetBulbMat, lampPositionsZ } = addSoloStreetLampsAndTrees(scene, assets, colliders, occupiedFootprints);
   addParkedCityVehicles(scene, assets, colliders);
   addSoloStreetClutter(scene, colliders);
+  addSoloZebraCrossings(scene);
+  addSoloBrickAndGraffiti(scene, colliders);
+  addSoloWarungAndSpanduk(scene, colliders);
 
   // Pagar Batas Keliling Kota
   addBoxCollider(0, -142, 304, 4, 5, 'Batas Utara Solo');
@@ -1105,6 +1119,7 @@ function addSoloStreetLampsAndTrees(
     bulbsInst.setMatrixAt(idx, dummy.matrix);
   });
   scene.add(polesInst, armsInst, bulbsInst);
+  addSoloPowerCables(scene, lampPts, poleMat);
 
   return {
     streetBulbMat: bulbMat,
@@ -1200,3 +1215,481 @@ function addSoloStreetClutter(scene: THREE.Scene, colliders: ColliderBox[]): voi
     colliders.push({ minX: x - 0.28, maxX: x + 0.28, minZ: z - 0.28, maxZ: z + 0.28, height: 3.6, label: title });
   }
 }
+
+interface PowerSpan {
+  ax: number;
+  az: number;
+  bx: number;
+  bz: number;
+  y0: number;
+  sag: number;
+}
+
+function addSoloPowerCables(
+  scene: THREE.Scene,
+  lampPts: Array<{ x: number; z: number; armX: number; armZ: number }>,
+  poleMat: THREE.MeshStandardMaterial,
+): void {
+  const crossArmGeo = new THREE.BoxGeometry(0.92, 0.08, 0.1);
+  const insulatorGeo = new THREE.CylinderGeometry(0.045, 0.055, 0.14, 6);
+  const crossArms = new THREE.InstancedMesh(crossArmGeo, poleMat, lampPts.length);
+  const insulatorMat = new THREE.MeshStandardMaterial({ color: 0xccd4dc, roughness: 0.35 });
+  const insulators = new THREE.InstancedMesh(insulatorGeo, insulatorMat, lampPts.length * 3);
+  const dummy = new THREE.Object3D();
+
+  const wireOffsets = [-0.36, 0, 0.36];
+  lampPts.forEach((p, idx) => {
+    const yaw = p.armZ !== 0 ? Math.PI / 2 : 0;
+    dummy.position.set(p.x, 6.14, p.z);
+    dummy.rotation.set(0, yaw, 0);
+    dummy.updateMatrix();
+    crossArms.setMatrixAt(idx, dummy.matrix);
+
+    const perpX = Math.cos(yaw);
+    const perpZ = -Math.sin(yaw);
+    wireOffsets.forEach((off, wi) => {
+      dummy.position.set(p.x + perpX * off, 6.23, p.z + perpZ * off);
+      dummy.rotation.set(0, 0, 0);
+      dummy.updateMatrix();
+      insulators.setMatrixAt(idx * 3 + wi, dummy.matrix);
+    });
+  });
+  scene.add(crossArms, insulators);
+
+  // Trafo tiang PLN di titik strategis Jl. Sudirman & Jl. Slamet Riyadi
+  const trafoBoxGeo = new THREE.BoxGeometry(0.56, 0.92, 0.44);
+  const trafoBoxMat = new THREE.MeshStandardMaterial({ color: 0x4b535e, roughness: 0.58, metalness: 0.45 });
+  const hazardMat = new THREE.MeshStandardMaterial({ color: 0xf2c22e, roughness: 0.45 });
+  const trafoSpots: Array<[number, number, number]> = [
+    [9.45, 2, 0],
+    [26.55, -20, Math.PI],
+    [-54, 18.45, Math.PI / 2],
+  ];
+  for (const [tx, tz, ry] of trafoSpots) {
+    const trafo = new THREE.Mesh(trafoBoxGeo, trafoBoxMat);
+    trafo.position.set(tx, 4.55, tz);
+    trafo.rotation.y = ry;
+    scene.add(trafo);
+    const sticker = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.24, 0.46), hazardMat);
+    sticker.position.set(tx, 4.58, tz);
+    sticker.rotation.y = ry;
+    scene.add(sticker);
+  }
+
+  // Kumpulkan bentangan kabel sejajar jalan & penyeberangan antar tiang
+  const spans: PowerSpan[] = [];
+  const pushRowSpans = (pts: Array<{ x: number; z: number }>, perpAlongX: boolean, maxGap: number): void => {
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i];
+      const b = pts[i + 1];
+      const dist = Math.hypot(b.x - a.x, b.z - a.z);
+      if (dist > maxGap || dist < 4) continue;
+      for (const off of wireOffsets) {
+        spans.push({
+          ax: a.x + (perpAlongX ? off : 0),
+          az: a.z + (perpAlongX ? 0 : off),
+          bx: b.x + (perpAlongX ? off : 0),
+          bz: b.z + (perpAlongX ? 0 : off),
+          y0: 6.26,
+          sag: 0.36 + dist * 0.012,
+        });
+      }
+    }
+  };
+
+  const sudirmanW = lampPts.filter((p) => Math.abs(p.x - 9.8) < 0.5).sort((a, b) => a.z - b.z);
+  const sudirmanE = lampPts.filter((p) => Math.abs(p.x - 26.2) < 0.5).sort((a, b) => a.z - b.z);
+  const slametN = lampPts.filter((p) => Math.abs(p.z - 18.8) < 0.5).sort((a, b) => a.x - b.x);
+  const slametS = lampPts.filter((p) => Math.abs(p.z - 39.2) < 0.5).sort((a, b) => a.x - b.x);
+
+  pushRowSpans(sudirmanW, true, 30);
+  pushRowSpans(sudirmanE, true, 30);
+  pushRowSpans(slametN, false, 30);
+  pushRowSpans(slametS, false, 30);
+
+  for (const cz of [-86, -42, 2, 46]) {
+    spans.push({ ax: 9.8, az: cz, bx: 26.2, bz: cz, y0: 6.22, sag: 0.48 });
+    spans.push({ ax: 9.8, az: cz + 0.36, bx: 26.2, bz: cz + 0.36, y0: 6.22, sag: 0.52 });
+  }
+  for (const cx of [-54, -30, 42]) {
+    spans.push({ ax: cx, az: 18.8, bx: cx, bz: 39.2, y0: 6.22, sag: 0.52 });
+    spans.push({ ax: cx + 0.36, az: 18.8, bx: cx + 0.36, bz: 39.2, y0: 6.22, sag: 0.56 });
+  }
+
+  // Bangun seluruh kabel dalam 1 BufferGeometry tunggal (ultra ringan 1 draw call)
+  const segs = 6;
+  const vertsPerSpan = (segs + 1) * 3;
+  const idxPerSpan = segs * 18;
+  const positions = new Float32Array(spans.length * vertsPerSpan * 3);
+  const indices = new Uint32Array(spans.length * idxPerSpan);
+  const radius = 0.022;
+
+  let vOffset = 0;
+  let iOffset = 0;
+  for (const s of spans) {
+    const dx = s.bx - s.ax;
+    const dz = s.bz - s.az;
+    const len = Math.max(1e-3, Math.hypot(dx, dz));
+    const px = (-dz / len) * radius;
+    const pz = (dx / len) * radius;
+    const baseVertex = vOffset / 3;
+
+    for (let j = 0; j <= segs; j++) {
+      const t = j / segs;
+      const x = s.ax + dx * t;
+      const z = s.az + dz * t;
+      const y = s.y0 - s.sag * 4 * t * (1 - t);
+
+      positions[vOffset++] = x + px;
+      positions[vOffset++] = y;
+      positions[vOffset++] = z + pz;
+
+      positions[vOffset++] = x - px;
+      positions[vOffset++] = y;
+      positions[vOffset++] = z - pz;
+
+      positions[vOffset++] = x;
+      positions[vOffset++] = y + radius * 1.4;
+      positions[vOffset++] = z;
+    }
+
+    for (let j = 0; j < segs; j++) {
+      const r0 = baseVertex + j * 3;
+      const r1 = baseVertex + (j + 1) * 3;
+      for (let side = 0; side < 3; side++) {
+        const a0 = r0 + side;
+        const a1 = r0 + ((side + 1) % 3);
+        const b0 = r1 + side;
+        const b1 = r1 + ((side + 1) % 3);
+        indices[iOffset++] = a0;
+        indices[iOffset++] = b0;
+        indices[iOffset++] = a1;
+        indices[iOffset++] = a1;
+        indices[iOffset++] = b0;
+        indices[iOffset++] = b1;
+      }
+    }
+  }
+
+  const cableGeo = new THREE.BufferGeometry();
+  cableGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  cableGeo.setIndex(new THREE.BufferAttribute(indices, 1));
+  cableGeo.computeVertexNormals();
+
+  const cableMesh = new THREE.Mesh(
+    cableGeo,
+    new THREE.MeshBasicMaterial({ color: 0x16181e, side: THREE.DoubleSide }),
+  );
+  cableMesh.castShadow = false;
+  cableMesh.receiveShadow = false;
+  scene.add(cableMesh);
+}
+
+function addSoloZebraCrossings(scene: THREE.Scene): void {
+  const zebraTex = createZebraCrossTexture();
+  const zebraMat = new THREE.MeshStandardMaterial({
+    map: zebraTex,
+    transparent: true,
+    roughness: 0.9,
+    polygonOffset: true,
+    polygonOffsetFactor: -3,
+  });
+
+  // [x, z, widthAcrossRoad, depth, rotY]
+  const crossings: Array<[number, number, number, number, number]> = [
+    [18, 12.2, 13.4, 2.7, 0], // Utara Bundaran Gladag (Jl. Sudirman depan Start)
+    [5.2, 26, 11.8, 2.6, Math.PI / 2], // Barat Bundaran Gladag (Jl. Slamet Riyadi)
+    [30.8, 26, 11.8, 2.6, Math.PI / 2], // Timur Bundaran Gladag
+    [18, -5.8, 13.4, 2.7, 0], // Selatan simpang Balai Kota
+    [8.2, -12, 9.6, 2.5, Math.PI / 2], // Mayor Kusmanto sebelah Balai Kota
+    [18, -44.2, 13.4, 2.7, 0], // Simpang Pasar Gede
+    [-12.5, 26, 11.8, 2.6, Math.PI / 2], // Barat Gapura Makutha
+    [-34, 18.0, 10.0, 2.5, 0], // Jl. Diponegoro utara Slamet Riyadi
+  ];
+
+  for (const [x, z, w, d, rotY] of crossings) {
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, d), zebraMat);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.rotation.z = rotY;
+    mesh.position.set(x, 0.042, z);
+    mesh.receiveShadow = true;
+    mesh.castShadow = false;
+    scene.add(mesh);
+  }
+}
+
+function addSoloBrickAndGraffiti(scene: THREE.Scene, colliders: ColliderBox[]): void {
+  const pbr = getMaterialPbrBank();
+  const brickMap = pbr.brickWall.map.clone();
+  brickMap.repeat.set(3, 1.15);
+  brickMap.needsUpdate = true;
+  const brickBump = pbr.brickWall.bumpMap.clone();
+  brickBump.repeat.set(3, 1.15);
+  brickBump.needsUpdate = true;
+  const brickMat = new THREE.MeshStandardMaterial({
+    map: brickMap,
+    bumpMap: brickBump,
+    bumpScale: 0.055,
+    roughnessMap: pbr.brickWall.roughnessMap,
+    roughness: 0.92,
+  });
+  patchWorldWeatherShader(brickMat, 0.56);
+
+  const stuccoCapMat = new THREE.MeshStandardMaterial({ color: 0xcdc4b2, roughness: 0.9 });
+  patchWorldWeatherShader(stuccoCapMat, 0.48);
+
+  const murals = [0, 1, 2].map(
+    (v) =>
+      new THREE.MeshStandardMaterial({
+        map: createGraffitiMuralTexture(v as 0 | 1 | 2),
+        roughness: 0.88,
+      }),
+  );
+
+  // Tembok bata ekspos + coretan jalanan di titik ikonik Solo (jelas terlihat & tidak menghalangi jalan)
+  const wallSpecs: Array<[number, number, number, number, number, 0 | 1 | 2]> = [
+    [8.0, 8.2, 5.2, 1.55, Math.PI / 2, 0], // Barat Jl. Sudirman dekat Bundaran Gladag (terlihat dari Start!)
+    [-18.2, 42.5, 4.6, 1.65, 0, 1], // Sebelah Pos Ronda Kauman
+    [55.2, -62.5, 5.2, 1.75, Math.PI / 2, 0], // Gang Gudang Kartel Sudiroprajan
+    [-46.5, 17.5, 4.8, 1.55, Math.PI, 2], // Gang Ruko Slamet Riyadi Tengah
+  ];
+
+  for (const [wx, wz, len, h, rotY, variant] of wallSpecs) {
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(len, h, 0.34), brickMat);
+    wall.position.set(wx, h * 0.5, wz);
+    wall.rotation.y = rotY;
+    wall.castShadow = false;
+    wall.receiveShadow = true;
+    scene.add(wall);
+
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(len + 0.16, 0.12, 0.42), stuccoCapMat);
+    cap.position.set(wx, h + 0.05, wz);
+    cap.rotation.y = rotY;
+    scene.add(cap);
+
+    const rightX = Math.cos(rotY);
+    const rightZ = -Math.sin(rotY);
+    for (const endSide of [-1, 1]) {
+      const pier = new THREE.Mesh(new THREE.BoxGeometry(0.42, h + 0.18, 0.44), brickMat);
+      pier.position.set(wx + rightX * (len * 0.47 * endSide), (h + 0.18) * 0.5, wz + rightZ * (len * 0.47 * endSide));
+      pier.rotation.y = rotY;
+      scene.add(pier);
+    }
+
+    const fwdX = Math.sin(rotY);
+    const fwdZ = Math.cos(rotY);
+    const decal = new THREE.Mesh(new THREE.PlaneGeometry(len * 0.72, h * 0.70), murals[variant]);
+    decal.position.set(wx + fwdX * 0.18, h * 0.52, wz + fwdZ * 0.18);
+    decal.rotation.y = rotY;
+    scene.add(decal);
+
+    const alignedZ = Math.abs(Math.cos(rotY)) > 0.7;
+    const hw = alignedZ ? len * 0.5 : 0.24;
+    const hd = alignedZ ? 0.24 : len * 0.5;
+    colliders.push({ minX: wx - hw, maxX: wx + hw, minZ: wz - hd, maxZ: wz + hd, height: h + 0.1, label: 'Tembok Bata Kota' });
+  }
+
+  // Panel coretan/poster jalanan langsung menempel di dinding ruko & gang Gatsu / MBG
+  const rukoMurals: Array<[number, number, number, number, number, number, 0 | 1 | 2]> = [
+    [-40.1, 2.2, 50.0, 4.4, 2.1, Math.PI / 2, 1], // Dinding Ruko Koridor Gatsu
+    [-26.9, 2.2, 56.0, 4.2, 2.0, -Math.PI / 2, 0], // Dinding Pasar Triwindu
+    [-66.0, 2.1, 90.1, 4.6, 2.0, Math.PI, 2], // Gang belakang Dapur SPPG MBG
+  ];
+  for (const [mx, my, mz, mw, mh, rotY, variant] of rukoMurals) {
+    const panel = new THREE.Mesh(new THREE.PlaneGeometry(mw, mh), murals[variant]);
+    panel.position.set(mx, my, mz);
+    panel.rotation.y = rotY;
+    scene.add(panel);
+  }
+}
+
+function addSoloWarungAndSpanduk(scene: THREE.Scene, colliders: ColliderBox[]): void {
+  const ironMat = new THREE.MeshStandardMaterial({ color: 0x242830, metalness: 0.6, roughness: 0.42 });
+  const woodMat = new THREE.MeshStandardMaterial({ color: 0x734928, roughness: 0.78 });
+  const rubberMat = new THREE.MeshStandardMaterial({ color: 0x1a1c20, roughness: 0.9 });
+  const warmBulbMat = new THREE.MeshStandardMaterial({
+    color: 0xfff0b3,
+    emissive: 0xffc64b,
+    emissiveIntensity: 2.2,
+    roughness: 0.25,
+  });
+  const seng = getMaterialPbrBank().corrugatedSeng;
+  const sengMap = seng.map.clone();
+  sengMap.repeat.set(2, 1.5);
+  sengMap.needsUpdate = true;
+  const sengBump = seng.bumpMap.clone();
+  sengBump.repeat.set(2, 1.5);
+  sengBump.needsUpdate = true;
+  const sengMat = new THREE.MeshStandardMaterial({
+    map: sengMap,
+    bumpMap: sengBump,
+    bumpScale: 0.04,
+    roughnessMap: seng.roughnessMap,
+    metalness: 0.56,
+    roughness: 0.52,
+  });
+
+  // 1. PKL Pecel Lele Mas Joko (Citywalk Timur Bundaran Gladag)
+  {
+    const g = new THREE.Group();
+    g.position.set(31.5, 0, 41.4);
+    g.rotation.y = Math.PI;
+    const w = 3.8;
+    const d = 2.6;
+    const roofCloth = new THREE.Mesh(
+      new THREE.BoxGeometry(w, 0.08, d),
+      new THREE.MeshStandardMaterial({ color: 0x16529c, roughness: 0.85 }),
+    );
+    roofCloth.position.y = 2.45;
+    g.add(roofCloth);
+    for (const [px, pz] of [[-1.78, -1.18], [1.78, -1.18], [-1.78, 1.18], [1.78, 1.18]]) {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.45, 6), ironMat);
+      pole.position.set(px, 1.225, pz);
+      g.add(pole);
+    }
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), warmBulbMat);
+    bulb.position.set(0, 2.24, 0.1);
+    g.add(bulb);
+    const bannerTex = createWarungBannerTexture(
+      'PECEL LELE MAS JOKO',
+      'Lamongan · Lele, Ayam Bakar & Sambal Korek',
+      '#ea6a1f',
+      '#12468a',
+      'HALAL',
+    );
+    const spanduk = new THREE.Mesh(
+      new THREE.BoxGeometry(3.65, 1.05, 0.04),
+      new THREE.MeshStandardMaterial({
+        map: bannerTex,
+        emissiveMap: bannerTex,
+        emissive: new THREE.Color(0xffffff),
+        emissiveIntensity: 0.36,
+        roughness: 0.72,
+      }),
+    );
+    spanduk.position.set(0, 1.92, d * 0.5 + 0.01);
+    g.add(spanduk);
+    const table = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.08, 0.78), woodMat);
+    table.position.set(0, 0.76, -0.1);
+    g.add(table);
+    const stoolMat = new THREE.MeshStandardMaterial({ color: 0xd93829, roughness: 0.5 });
+    for (const [sx, sz] of [[-0.65, -0.82], [0.65, -0.82], [-0.65, 0.62], [0.65, 0.62]]) {
+      const stool = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.44, 0.32), stoolMat);
+      stool.position.set(sx, 0.22, sz);
+      g.add(stool);
+    }
+    scene.add(g);
+    colliders.push({ minX: 29.5, maxX: 33.5, minZ: 40.0, maxZ: 42.8, height: 2.5, label: 'Warung Pecel Lele Mas Joko' });
+  }
+
+  // 2. Kios Tambal Ban & Pertamini 24 Jam (Timur Jl. Sudirman seberang Angkringan)
+  {
+    const g = new THREE.Group();
+    g.position.set(28.8, 0, -22.5);
+    g.rotation.y = -Math.PI / 2;
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.06, 2.5), sengMat);
+    roof.position.set(0, 2.42, 0);
+    roof.rotation.x = 0.14;
+    g.add(roof);
+    for (const [px, pz] of [[-1.58, -1.12], [1.58, -1.12], [-1.58, 1.12], [1.58, 1.12]]) {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 2.42, 6), ironMat);
+      pole.position.set(px, 1.21, pz);
+      g.add(pole);
+    }
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), warmBulbMat);
+    bulb.position.set(0, 2.22, 0.2);
+    g.add(bulb);
+    const tbTex = createWarungBannerTexture(
+      'TAMBAL BAN 24 JAM',
+      'Tubeless · Tambal Bakar · Pertamini',
+      '#b81e1e',
+      '#ffd54f',
+      'BUKA',
+    );
+    const spanduk = new THREE.Mesh(
+      new THREE.BoxGeometry(3.25, 0.92, 0.04),
+      new THREE.MeshStandardMaterial({
+        map: tbTex,
+        emissiveMap: tbTex,
+        emissive: new THREE.Color(0xffffff),
+        emissiveIntensity: 0.40,
+        roughness: 0.72,
+      }),
+    );
+    spanduk.position.set(0, 1.98, 1.25);
+    g.add(spanduk);
+    const pump = new THREE.Mesh(
+      new THREE.BoxGeometry(0.62, 1.38, 0.52),
+      new THREE.MeshStandardMaterial({ color: 0xe6392f, roughness: 0.45 }),
+    );
+    pump.position.set(-0.88, 0.69, 0.15);
+    g.add(pump);
+    for (let i = 0; i < 3; i++) {
+      const tire = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.10, 8, 14), rubberMat);
+      tire.rotation.x = Math.PI / 2;
+      tire.position.set(0.82, 0.12 + i * 0.2, 0.25);
+      g.add(tire);
+    }
+    scene.add(g);
+    colliders.push({ minX: 27.4, maxX: 30.2, minZ: -24.2, maxZ: -20.8, height: 2.5, label: 'Tambal Ban & Pertamini Solo' });
+  }
+
+  // 3. Warung Tenda Soto Seger & Kopi Bu Sri (Utara Jl. Slamet Riyadi barat Balai Kota)
+  {
+    const g = new THREE.Group();
+    g.position.set(-18.5, 0, 14.2);
+    g.rotation.y = 0;
+    const canopy = new THREE.Mesh(
+      new THREE.BoxGeometry(3.5, 0.07, 2.3),
+      new THREE.MeshStandardMaterial({ color: 0x1d5c38, roughness: 0.85 }),
+    );
+    canopy.position.y = 2.38;
+    g.add(canopy);
+    for (const [px, pz] of [[-1.62, -1.02], [1.62, -1.02], [-1.62, 1.02], [1.62, 1.02]]) {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.38, 6), ironMat);
+      pole.position.set(px, 1.19, pz);
+      g.add(pole);
+    }
+    const sotoTex = createWarungBannerTexture(
+      'SOTO SEGER BU SRI',
+      'Kopi Tubruk · Gorengan · Es Teh Rp 3.000',
+      '#1d5c38',
+      '#ffe066',
+      'SEGER',
+    );
+    const spanduk = new THREE.Mesh(
+      new THREE.BoxGeometry(3.35, 0.96, 0.04),
+      new THREE.MeshStandardMaterial({ map: sotoTex, roughness: 0.72 }),
+    );
+    spanduk.position.set(0, 1.88, 1.16);
+    g.add(spanduk);
+    const table = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.08, 0.72), woodMat);
+    table.position.set(0, 0.74, -0.05);
+    g.add(table);
+    scene.add(g);
+    colliders.push({ minX: -20.3, maxX: -16.7, minZ: 13.0, maxZ: 15.4, height: 2.4, label: 'Warung Soto Seger Bu Sri' });
+  }
+
+  // 4. Spanduk Kain Promo & UMKM Terpasang di Fasad Ruko Kota Solo
+  const rukoBanners: Array<[string, string, string, string, string | undefined, number, number, number, number]> = [
+    ['ES TEH JUMBO & APOTEK SOLO', 'Buka Pagi–Malam · Promo Warga Jl. Slamet Riyadi', '#165a44', '#ffe066', 'PROMO', -58, 2.35, 17.25, 0],
+    ['KONTER PULSA & SERVIS HP', 'Paket Data Murah · Top Up & Aksesoris', '#1a4a8c', '#ffd54f', 'MURAH', -40.05, 2.35, 63, Math.PI / 2],
+    ['GROSIR BATIK LAWEYAN', 'Harga Pengrajin Solo · Eceran & Kodian', '#6e1b24', '#ffd54f', 'BATIK', 81.8, 2.4, 12, Math.PI / 2],
+    ['POSKO ANTI PUNGLI SOLO', 'Laporkan Pemerasan & Proyek Fiktif Kota', '#22334d', '#f5c518', 'SUARA', 40, 2.4, -29.2, Math.PI],
+  ];
+  for (const [title, sub, bg, accent, badge, bx, by, bz, ry] of rukoBanners) {
+    const tex = createWarungBannerTexture(title, sub, bg, accent, badge);
+    const mat = new THREE.MeshStandardMaterial({
+      map: tex,
+      emissiveMap: tex,
+      emissive: new THREE.Color(0xffffff),
+      emissiveIntensity: 0.18,
+      roughness: 0.72,
+    });
+    const banner = new THREE.Mesh(new THREE.BoxGeometry(4.4, 1.08, 0.05), mat);
+    banner.position.set(bx, by, bz);
+    banner.rotation.y = ry;
+    scene.add(banner);
+  }
+}
+
