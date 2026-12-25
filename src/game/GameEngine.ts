@@ -15,7 +15,11 @@ import { AudioSynth } from './AudioSynth.ts';
 import { CameraRig } from './CameraRig.ts';
 import { InputController } from './InputController.ts';
 import {
+  GLADAG_CENTER,
+  SOLO_JUNCTIONS,
   SOLO_LANDMARKS,
+  SOLO_ROADS,
+  SOLO_SIDEWALK_SEGMENTS,
   WEAPONS,
   WEAPON_ORDER,
   WORLD_BOUNDS,
@@ -81,17 +85,25 @@ const CinematicGradeShader = {
 };
 
 interface TrafficVehicle {
+  kind: VehicleKind;
   mesh: THREE.Object3D;
+  rider: AnimatedActor | null;
   axis: 'x' | 'z';
+  roadCoord: number;
   x: number;
   z: number;
   rotY: number;
   baseSpeed: number;
   curSpeed: number;
   dir: number;
+  laneOffset: number;
   minCoord: number;
   maxCoord: number;
   length: number;
+  turnCooldown: number;
+  inRoundabout: boolean;
+  roundaboutAngle: number;
+  roundaboutExitDir: { axis: 'x' | 'z'; dir: number; roadCoord: number } | null;
   headlightMat: THREE.MeshStandardMaterial;
   taillightMat: THREE.MeshStandardMaterial;
 }
@@ -244,6 +256,7 @@ export class GameEngine {
       onResetGame: () => this.startNewGame(),
       onToggleMute: () => this.audio.toggleMute(),
       onCycleTimeOfDay: () => this.cycleTimeOfDay(),
+      onCycleCameraZoom: () => this.cycleCameraZoom(),
       onModalChange: (open) => {
         this.paused = open;
         this.input.setBlocked(open);
@@ -290,6 +303,10 @@ export class GameEngine {
           getFasum: () => ({ ...self.fasum }),
           getEnemies: () => self.enemies,
           getVehicles: () => self.vehicles,
+          getTraffic: () => self.trafficVehicles,
+          getCitizens: () => self.citizens,
+          getColliders: () => self.world.colliders,
+          getCameraRig: () => self.cameraRig,
           getInteractables: () => self.world.interactables,
           setTimeOfDay: (mode: TimeOfDayMode) => self.applyTimeOfDay(mode),
           getTimeOfDay: () => self.atmosphere.mode,
@@ -320,6 +337,12 @@ export class GameEngine {
     const mode = TIME_MODES[this.timeIndex];
     this.applyTimeOfDay(mode);
     this.hud.showToast(`Suasana: ${TIME_MODE_LABELS[mode]}`);
+  }
+
+  public cycleCameraZoom(): void {
+    const label = this.cameraRig.cycleZoomPreset();
+    this.hud.setCameraLabel(label);
+    this.hud.showToast(`Jarak Kamera: ${label} (Bisa juga scroll mouse)`);
   }
 
   public applyTimeOfDay(mode: TimeOfDayMode): void {
@@ -398,6 +421,8 @@ export class GameEngine {
       attackKind: 'none',
       attackHitApplied: false,
       dodgeTimer: 0,
+      knockdownTimer: 0,
+      knockdownMax: 1.35,
       invulnTimer: 0,
       coyoteTimer: 0,
       inVehicleId: null,
@@ -430,6 +455,8 @@ export class GameEngine {
         this.hud.openMapDialog(this.player, this.getMissionTargetPos(), this.missionStage, this.fasum);
       } else if (e.code === 'KeyT' && !this.hud.isAnyModalOpen() && !this.paused) {
         this.cycleTimeOfDay();
+      } else if (e.code === 'KeyV' && !this.hud.isAnyModalOpen() && !this.paused) {
+        this.cycleCameraZoom();
       } else if (e.code === 'Escape' && !this.hud.isAnyModalOpen() && !this.paused) {
         this.paused = true;
         this.input.setBlocked(true);
@@ -474,7 +501,7 @@ export class GameEngine {
       seatOffsetY: number;
     }> = [
       { id: 'motor_1', kind: 'motor', name: 'Motor Bebek Nusantara', asset: 'motor_bebek', x: 22.8, z: 9.0, rotY: Math.PI, maxSpeed: 18.5, steerRate: 2.8, radius: 0.62, seatOffsetY: 0 },
-      { id: 'bike_1', kind: 'bike', name: 'Sepeda Onthel Solo', asset: 'sepeda_solo', x: 12.6, z: 18.5, rotY: Math.PI, maxSpeed: 11.8, steerRate: 3.6, radius: 0.48, seatOffsetY: 0.08 },
+      { id: 'bike_1', kind: 'bike', name: 'Sepeda Onthel Solo', asset: 'sepeda_solo', x: 11.8, z: 8.5, rotY: Math.PI, maxSpeed: 11.8, steerRate: 3.6, radius: 0.48, seatOffsetY: 0.08 },
       { id: 'car_1', kind: 'car', name: 'Mobil MPV Solo', asset: 'mobil_indo', paint: '#1f4f82', x: 22.8, z: -4.5, rotY: Math.PI, maxSpeed: 23.5, steerRate: 2.15, radius: 1.05, seatOffsetY: -0.35 },
       { id: 'motor_2', kind: 'motor', name: 'Motor Pasar Gede', asset: 'motor_bebek', x: 23.2, z: -42.5, rotY: Math.PI, maxSpeed: 18.5, steerRate: 2.8, radius: 0.62, seatOffsetY: 0 },
       { id: 'bike_2', kind: 'bike', name: 'Sepeda Citywalk Ngarsopuro', asset: 'sepeda_solo', x: -34.0, z: 36.2, rotY: Math.PI / 2, maxSpeed: 11.8, steerRate: 3.6, radius: 0.48, seatOffsetY: 0.08 },
@@ -547,47 +574,134 @@ export class GameEngine {
     this.scene.add(this.motoBeamCone);
   }
 
+  private createCarDriverSilhouette(): THREE.Group {
+    const group = new THREE.Group();
+    const jacketMat = new THREE.MeshStandardMaterial({ color: 0x263244, roughness: 0.78 });
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xc98b63, roughness: 0.72 });
+    const hairMat = new THREE.MeshStandardMaterial({ color: 0x1a1c22, roughness: 0.85 });
+
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.42, 0.24), jacketMat);
+    torso.position.y = 0.05;
+    group.add(torso);
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.145, 10, 8), skinMat);
+    head.position.y = 0.36;
+    group.add(head);
+
+    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.55), hairMat);
+    hair.position.y = 0.38;
+    group.add(hair);
+
+    // Posisi setir kanan Indonesia di kabin mobil_indo
+    group.position.set(-0.34, 0.94, 0.14);
+    return group;
+  }
+
   private spawnTrafficVehicles(): void {
-    const specs: Array<{
+    const slamet = SOLO_ROADS.find((r) => r.axis === 'x' && Math.abs(r.coord - GLADAG_CENTER.z) < 1) ?? SOLO_ROADS[0];
+    const sudirman = SOLO_ROADS.find((r) => r.axis === 'z' && Math.abs(r.coord - GLADAG_CENTER.x) < 1) ?? SOLO_ROADS[0];
+    const otherEw = SOLO_ROADS.filter((r) => r.axis === 'x' && r !== slamet);
+    const otherNs = SOLO_ROADS.filter((r) => r.axis === 'z' && r !== sudirman);
+
+    const plan: Array<{
       asset: 'mobil_indo' | 'motor_bebek' | 'sepeda_solo';
+      kind: VehicleKind;
       paint?: string;
-      axis: 'x' | 'z';
-      x: number;
-      z: number;
+      road: (typeof SOLO_ROADS)[number];
+      along: number;
       dir: number;
       speed: number;
-      minCoord: number;
-      maxCoord: number;
       length: number;
     }> = [
-      // Jl. Jenderal Sudirman (x = 14.5 southbound, x = 21.5 northbound)
-      { asset: 'mobil_indo', paint: '#6e7d8f', axis: 'z', x: 21.5, z: 6, dir: -1, speed: 6.4, minCoord: -102, maxCoord: 88, length: 4.1 },
-      { asset: 'mobil_indo', paint: '#7c2329', axis: 'z', x: 14.5, z: -60, dir: 1, speed: 5.8, minCoord: -102, maxCoord: 88, length: 4.1 },
-      { asset: 'motor_bebek', axis: 'z', x: 20.4, z: -82, dir: -1, speed: 7.5, minCoord: -102, maxCoord: 88, length: 2.0 },
-      // Jl. Brigjen Slamet Riyadi (z = 22.8 westbound, z = 29.2 eastbound)
-      { asset: 'mobil_indo', paint: '#2d5a46', axis: 'x', x: -30, z: 29.2, dir: 1, speed: 6.6, minCoord: -126, maxCoord: 122, length: 4.1 },
-      { asset: 'mobil_indo', paint: '#a8997c', axis: 'x', x: 64, z: 22.8, dir: -1, speed: 6.1, minCoord: -126, maxCoord: 122, length: 4.1 },
-      { asset: 'sepeda_solo', axis: 'x', x: -50, z: 35.8, dir: 1, speed: 3.4, minCoord: -126, maxCoord: 122, length: 1.8 },
+      // Jl. Brigjen Slamet Riyadi (LHT: Eastbound dir=+1 di sisi Utara z < 26, Westbound dir=-1 di sisi Selatan z > 26)
+      { asset: 'mobil_indo', kind: 'car', paint: '#6e7d8f', road: slamet, along: -62, dir: 1, speed: 6.4, length: 4.1 },
+      { asset: 'mobil_indo', kind: 'car', paint: '#7c2329', road: slamet, along: 58, dir: -1, speed: 6.0, length: 4.1 },
+      { asset: 'motor_bebek', kind: 'motor', road: slamet, along: -12, dir: 1, speed: 7.4, length: 2.0 },
+      { asset: 'sepeda_solo', kind: 'bike', road: slamet, along: 46, dir: -1, speed: 3.5, length: 1.8 },
+      // Jl. Jenderal Sudirman (LHT: Northbound dir=-1 di sisi Barat x < 18, Southbound dir=+1 di sisi Timur x > 18)
+      { asset: 'mobil_indo', kind: 'car', paint: '#2d5a46', road: sudirman, along: -70, dir: -1, speed: 6.2, length: 4.1 },
+      { asset: 'mobil_indo', kind: 'car', paint: '#a8997c', road: sudirman, along: 56, dir: 1, speed: 5.9, length: 4.1 },
+      { asset: 'motor_bebek', kind: 'motor', road: sudirman, along: 64, dir: -1, speed: 7.6, length: 2.0 },
     ];
 
-    for (const spec of specs) {
+    if (otherEw[0]) {
+      plan.push({
+        asset: 'mobil_indo',
+        kind: 'car',
+        paint: '#3b4e6b',
+        road: otherEw[0],
+        along: (otherEw[0].min + otherEw[0].max) * 0.5 - 18,
+        dir: 1,
+        speed: 6.1,
+        length: 4.1,
+      });
+    }
+    if (otherEw[otherEw.length - 1] && otherEw[otherEw.length - 1] !== otherEw[0]) {
+      const r = otherEw[otherEw.length - 1];
+      plan.push({
+        asset: 'motor_bebek',
+        kind: 'motor',
+        road: r,
+        along: (r.min + r.max) * 0.5 + 16,
+        dir: -1,
+        speed: 7.2,
+        length: 2.0,
+      });
+    }
+    if (otherNs[0]) {
+      const r = otherNs[0];
+      plan.push({
+        asset: 'sepeda_solo',
+        kind: 'bike',
+        road: r,
+        along: Math.min(r.max - 18, Math.max(r.min + 18, 44)),
+        dir: 1,
+        speed: 3.3,
+        length: 1.8,
+      });
+    }
+    if (otherNs[otherNs.length - 1] && otherNs[otherNs.length - 1] !== otherNs[0]) {
+      const r = otherNs[otherNs.length - 1];
+      plan.push({
+        asset: 'motor_bebek',
+        kind: 'motor',
+        road: r,
+        along: Math.min(r.max - 18, Math.max(r.min + 18, 12)),
+        dir: -1,
+        speed: 7.1,
+        length: 2.0,
+      });
+    }
+
+    plan.forEach((spec, idx) => {
       const mesh = spec.paint
         ? this.assets.spawnProp(spec.asset, { car_paint: spec.paint })
         : this.assets.spawnProp(spec.asset);
-      const rotY =
-        spec.axis === 'z'
-          ? spec.dir < 0
-            ? Math.PI
-            : 0
-          : spec.dir > 0
-            ? Math.PI / 2
-            : -Math.PI / 2;
-      mesh.position.set(spec.x, 0, spec.z);
+
+      const laneOffset =
+        spec.kind === 'car' ? Math.min(2.9, spec.road.width * 0.24) : Math.min(4.2, spec.road.width * 0.36);
+      const fx = spec.road.axis === 'x' ? spec.dir : 0;
+      const fz = spec.road.axis === 'z' ? spec.dir : 0;
+      const leftX = fz;
+      const leftZ = -fx;
+      const x = spec.road.axis === 'z' ? spec.road.coord + leftX * laneOffset : spec.along;
+      const z = spec.road.axis === 'x' ? spec.road.coord + leftZ * laneOffset : spec.along;
+      const rotY = Math.atan2(fx, fz);
+
+      mesh.position.set(x, 0, z);
       mesh.rotation.y = rotY;
 
-      const bounds = new THREE.Box3().setFromObject(mesh);
-      const size = new THREE.Vector3();
-      bounds.getSize(size);
+      let rider: AnimatedActor | null = null;
+      if (spec.kind === 'motor' || spec.kind === 'bike') {
+        rider = this.assets.spawnCharacter('char_warga');
+        rider.root.position.set(0, spec.kind === 'bike' ? 0.02 : -0.06, -0.14);
+        rider.root.rotation.set(0, 0, 0);
+        mesh.add(rider.root);
+        this.assets.setActorAnimation(rider, 'ride', 1.0);
+        rider.mixer?.update(idx * 0.27);
+      } else {
+        mesh.add(this.createCarDriverSilhouette());
+      }
 
       const headlightMat = new THREE.MeshStandardMaterial({
         color: 0xfff8de,
@@ -604,50 +718,108 @@ export class GameEngine {
 
       this.scene.add(mesh);
       this.trafficVehicles.push({
+        kind: spec.kind,
         mesh,
-        axis: spec.axis,
-        x: spec.x,
-        z: spec.z,
+        rider,
+        axis: spec.road.axis,
+        roadCoord: spec.road.coord,
+        x,
+        z,
         rotY,
         baseSpeed: spec.speed,
         curSpeed: spec.speed,
         dir: spec.dir,
-        minCoord: spec.minCoord,
-        maxCoord: spec.maxCoord,
+        laneOffset,
+        minCoord: spec.road.min + 6,
+        maxCoord: spec.road.max - 6,
         length: spec.length,
+        turnCooldown: 1.2 + (idx % 3) * 0.4,
+        inRoundabout: false,
+        roundaboutAngle: 0,
+        roundaboutExitDir: null,
         headlightMat,
         taillightMat,
       });
-    }
+    });
   }
 
   private spawnCitizens(): void {
-    const lanes: Array<{ axis: 'x' | 'z'; x: number; z: number; dir: number; minR: number; maxR: number }> = [
-      { axis: 'z', x: 10.5, z: -10, dir: -1, minR: -44, maxR: 20 },
-      { axis: 'z', x: 25.5, z: -18, dir: 1, minR: -44, maxR: 20 },
-      { axis: 'x', x: -24, z: 36.8, dir: 1, minR: -104, maxR: 72 },
-      { axis: 'x', x: 40, z: 35.6, dir: -1, minR: -104, maxR: 72 },
-      { axis: 'z', x: -28.5, z: 54, dir: 1, minR: 38, maxR: 74 },
-      { axis: 'z', x: 11.0, z: 72, dir: -1, minR: 48, maxR: 96 },
+    const priorityIds = [
+      'citywalk_ngarsopuro_kauman',
+      'citywalk_laweyan_sriwedari',
+      'citywalk_gladag_pasarkliwon',
+      'northwalk_ngarsopuro_kauman',
+      'northwalk_laweyan_sriwedari',
+      'northwalk_gladag_pasarkliwon',
+      'sudirman_w_kalipepe_balaikota',
+      'sudirman_e_kalipepe_balaikota',
+      'sudirman_w_balaikota_gladag',
+      'sudirman_e_balaikota_gladag',
+      'sudirman_w_alun_utara',
+      'citywalk_barat_manahan',
     ];
-    for (const lane of lanes) {
+    const selected = priorityIds
+      .map((id) => SOLO_SIDEWALK_SEGMENTS.find((s) => s.id === id))
+      .filter((s): s is (typeof SOLO_SIDEWALK_SEGMENTS)[number] => Boolean(s));
+
+    for (const seg of SOLO_SIDEWALK_SEGMENTS) {
+      if (selected.length >= 12) break;
+      if (seg.length >= 8 && !selected.includes(seg)) selected.push(seg);
+    }
+
+    selected.forEach((seg, idx) => {
+      const minX = seg.axis === 'x' ? seg.x - seg.length * 0.5 : seg.x - seg.width * 0.5;
+      const maxX = seg.axis === 'x' ? seg.x + seg.length * 0.5 : seg.x + seg.width * 0.5;
+      const minZ = seg.axis === 'z' ? seg.z - seg.length * 0.5 : seg.z - seg.width * 0.5;
+      const maxZ = seg.axis === 'z' ? seg.z + seg.length * 0.5 : seg.z + seg.width * 0.5;
+
+      const marginMain = Math.min(1.6, seg.length * 0.14);
+      const minRange = (seg.axis === 'x' ? minX : minZ) + marginMain;
+      const maxRange = (seg.axis === 'x' ? maxX : maxZ) - marginMain;
+      const laneCoord = seg.axis === 'x' ? seg.z : seg.x;
+      const midAlong = (minRange + maxRange) * 0.5;
+      const startAlong = THREE.MathUtils.clamp(
+        midAlong + ((idx % 3) - 1) * Math.min(5, (maxRange - minRange) * 0.25),
+        minRange,
+        maxRange,
+      );
+
+      const entity = {
+        x: seg.axis === 'x' ? startAlong : laneCoord,
+        z: seg.axis === 'z' ? startAlong : laneCoord,
+      };
+      this.resolveCircleColliders(entity, 0.4, 0);
+      entity.x = THREE.MathUtils.clamp(entity.x, minX + 0.38, maxX - 0.38);
+      entity.z = THREE.MathUtils.clamp(entity.z, minZ + 0.38, maxZ - 0.38);
+
+      const dir = idx % 2 === 0 ? 1 : -1;
+      const rotY = seg.axis === 'z' ? (dir > 0 ? 0 : Math.PI) : dir > 0 ? Math.PI / 2 : -Math.PI / 2;
       const actor = this.assets.spawnCharacter('char_warga');
-      actor.root.position.set(lane.x, 0, lane.z);
-      this.assets.setActorAnimation(actor, 'walk');
+      actor.root.position.set(entity.x, 0, entity.z);
+      actor.root.rotation.y = rotY;
+      this.assets.setActorAnimation(actor, idx % 4 === 0 ? 'idle' : 'walk');
+      actor.mixer?.update(idx * 0.19);
       this.scene.add(actor.root);
+
       this.citizens.push({
         actor,
-        axis: lane.axis,
-        x: lane.x,
-        z: lane.z,
-        rotY: lane.axis === 'z' ? (lane.dir > 0 ? 0 : Math.PI) : lane.dir > 0 ? Math.PI / 2 : -Math.PI / 2,
-        speed: 1.55,
-        dir: lane.dir,
-        laneCoord: lane.axis === 'z' ? lane.x : lane.z,
-        minRange: lane.minR,
-        maxRange: lane.maxR,
+        axis: seg.axis,
+        x: entity.x,
+        z: entity.z,
+        rotY,
+        speed: 1.28 + (idx % 4) * 0.1,
+        dir,
+        laneCoord,
+        minRange,
+        maxRange,
+        minX,
+        maxX,
+        minZ,
+        maxZ,
+        pauseTimer: idx % 4 === 0 ? 1.1 + (idx % 3) * 0.4 : 0,
+        knockdownTimer: 0,
       });
-    }
+    });
   }
 
   private spawnInitialEnemies(): void {
@@ -819,6 +991,10 @@ export class GameEngine {
     this.hud.showGameHUD();
     this.paused = false;
     this.input.setBlocked(false);
+    this.playerActor.root.visible = true;
+    this.resolveCircleColliders(this.player, 0.42, 0);
+    this.resolveEntityAgainstVehicles(this.player, 0.42, 0);
+    this.syncPlayerMesh();
     this.cameraRig.yaw = 0;
     this.cameraRig.snapTo(this.player.x, this.player.y, this.player.z);
     this.saveGame();
@@ -912,6 +1088,9 @@ export class GameEngine {
       this.hud.showGameHUD();
       this.paused = false;
       this.input.setBlocked(false);
+      this.resolveCircleColliders(this.player, 0.42, 0);
+      this.resolveEntityAgainstVehicles(this.player, 0.42, 0);
+      this.syncPlayerMesh();
       this.cameraRig.snapTo(this.player.x, this.player.y, this.player.z);
       this.hud.showToast('Permainan dilanjutkan!');
     } catch {
@@ -1011,6 +1190,7 @@ export class GameEngine {
   private updateStep(dt: number, realDt: number): void {
     const snap = this.input.consumeSnapshot();
     this.cameraRig.applyOrbitDelta(snap.camDeltaYaw, snap.camDeltaPitch);
+    this.cameraRig.applyZoomDelta(snap.camDeltaZoom);
 
     if (snap.weaponSlotPressed !== null && snap.weaponSlotPressed < WEAPON_ORDER.length) {
       this.equipWeapon(WEAPON_ORDER[snap.weaponSlotPressed], true);
@@ -1024,7 +1204,7 @@ export class GameEngine {
       : null;
     const nearbyVehicle = !activeVehicle ? this.findNearbyVehicle() : null;
 
-    if (snap.vehiclePressed) {
+    if (snap.vehiclePressed && this.player.knockdownTimer <= 0) {
       if (activeVehicle) {
         activeVehicle.occupied = false;
         const stepOut = activeVehicle.kind === 'car' ? 1.65 : 1.15;
@@ -1034,6 +1214,7 @@ export class GameEngine {
         this.player.vy = 0;
         this.player.onGround = true;
         this.resolveCircleColliders(this.player, 0.42, 0);
+        this.resolveEntityAgainstVehicles(this.player, 0.42, 0);
         this.player.inVehicleId = null;
         this.playerActor.root.visible = true;
         this.audio.updateMotorSound(false, 0);
@@ -1083,7 +1264,7 @@ export class GameEngine {
       this.handleInteract(nearbyZone);
     }
 
-    // Animasi Batara Kresna Railbus & Sungai Kali Pepe
+    // Animasi Batara Kresna Railbus & Sungai Kali Pepe + tumbukan kereta
     this.bataraX += this.bataraDir * 5.2 * dt;
     if (this.bataraX > 124) {
       this.bataraX = 124;
@@ -1094,6 +1275,25 @@ export class GameEngine {
     }
     this.world.bataraKresnaMesh.position.x = this.bataraX;
     this.world.riverWaterTex.offset.x += dt * 0.08;
+
+    if (!this.player.inVehicleId && this.player.y < 3.0) {
+      const cx = Math.max(this.bataraX - 7.8, Math.min(this.player.x, this.bataraX + 7.8));
+      const cz = Math.max(31.5, Math.min(this.player.z, 34.1));
+      const bdx = this.player.x - cx;
+      const bdz = this.player.z - cz;
+      const bDistSq = bdx * bdx + bdz * bdz;
+      if (bDistSq < 0.42 * 0.42) {
+        const bDist = Math.sqrt(bDistSq);
+        const push = 0.48 - bDist;
+        const nx = bDist > 0.001 ? bdx / bDist : this.bataraDir;
+        const nz = bDist > 0.001 ? bdz / bDist : (this.player.z >= 32.8 ? 1 : -1);
+        this.player.x += nx * push;
+        this.player.z += nz * push;
+        if (this.player.knockdownTimer <= 0) {
+          this.triggerPlayerKnockdown(this.bataraDir, nz * 0.35, 16, 'Railbus Batara Kresna');
+        }
+      }
+    }
 
     this.updateProjectiles(dt);
     this.updateCitizens(dt);
@@ -1188,6 +1388,37 @@ export class GameEngine {
   }
 
   private updateFootMovement(snap: ReturnType<InputController['consumeSnapshot']>, dt: number): void {
+    if (this.player.knockdownTimer > 0) {
+      this.player.knockdownTimer = Math.max(0, this.player.knockdownTimer - dt);
+      const decay = Math.exp(-4.8 * dt);
+      this.player.vx *= decay;
+      this.player.vz *= decay;
+      this.player.x += this.player.vx * dt;
+      this.player.z += this.player.vz * dt;
+
+      const prevY = this.player.y;
+      this.player.vy -= 26 * dt;
+      this.player.y += this.player.vy * dt;
+
+      this.resolveCircleColliders(this.player, 0.42, this.player.y);
+      this.resolveEntityAgainstVehicles(this.player, 0.42, this.player.y);
+
+      const supportY = this.getGroundSupportY(this.player.x, this.player.z, prevY);
+      if (this.player.y <= supportY) {
+        this.player.y = supportY;
+        this.player.vy = 0;
+        this.player.onGround = true;
+      } else {
+        this.player.onGround = false;
+      }
+      this.player.x = THREE.MathUtils.clamp(this.player.x, WORLD_BOUNDS.minX, WORLD_BOUNDS.maxX);
+      this.player.z = THREE.MathUtils.clamp(this.player.z, WORLD_BOUNDS.minZ, WORLD_BOUNDS.maxZ);
+      if (this.player.knockdownTimer === 0) {
+        this.assets.setActorAnimation(this.playerActor, 'idle');
+      }
+      return;
+    }
+
     if (this.player.attackTimer > 0) this.player.attackTimer = Math.max(0, this.player.attackTimer - dt);
     if (this.player.dodgeTimer > 0) this.player.dodgeTimer = Math.max(0, this.player.dodgeTimer - dt);
     if (this.player.onGround) this.player.coyoteTimer = 0.12;
@@ -1287,13 +1518,20 @@ export class GameEngine {
       this.assets.setActorAnimation(this.playerActor, 'idle');
     }
 
-    // Fisika vertikal Lompat + Platform mendarat di atas objek
+    // Fisika vertikal Lompat + Platform mendarat di atas objek & atap mobil
     const prevY = this.player.y;
     const prevVy = this.player.vy;
     this.player.vy -= 26 * dt;
     this.player.y += this.player.vy * dt;
 
     this.resolveCircleColliders(this.player, 0.42, this.player.y);
+    this.resolveEntityAgainstVehicles(this.player, 0.42, this.player.y);
+    if (this.player.y < 1.35) {
+      for (const c of this.citizens) {
+        if (c.knockdownTimer > 0 || !c.actor.root.visible) continue;
+        this.pushOutOfCircle(this.player, 0.42, c.x, c.z, 0.34);
+      }
+    }
 
     const supportY = this.getGroundSupportY(this.player.x, this.player.z, prevY);
     if (this.player.y <= supportY) {
@@ -1316,11 +1554,26 @@ export class GameEngine {
     let groundY = 0;
     const r = 0.34;
     for (const box of this.world.colliders) {
-      if (box.height <= 0.1 || box.height > 2.2) continue; // Objek rendah/atap kendaraan yg dapat dinaiki dengan melompat
+      if (box.height <= 0.1 || box.height > 2.2) continue; // Objek rendah yg dapat dinaiki dengan melompat
       if (x > box.minX - r && x < box.maxX + r && z > box.minZ - r && z < box.maxZ + r) {
         if (prevY >= box.height - 0.32) {
           groundY = Math.max(groundY, box.height);
         }
+      }
+    }
+    for (const v of this.vehicles) {
+      if (v.id === this.player.inVehicleId) continue;
+      const dx = x - v.x;
+      const dz = z - v.z;
+      const sin = Math.sin(v.rotY);
+      const cos = Math.cos(v.rotY);
+      const localFwd = dx * sin + dz * cos;
+      const localSide = dx * cos - dz * sin;
+      const halfW = v.kind === 'car' ? 0.94 : 0.42;
+      const halfL = v.kind === 'car' ? 1.98 : 0.88;
+      const roofH = v.kind === 'car' ? 1.54 : v.kind === 'motor' ? 0.98 : 0.9;
+      if (Math.abs(localSide) < halfW + r && Math.abs(localFwd) < halfL + r && prevY >= roofH - 0.35) {
+        groundY = Math.max(groundY, roofH);
       }
     }
     return groundY;
@@ -1357,7 +1610,7 @@ export class GameEngine {
     vehicle.x += Math.sin(vehicle.rotY) * vehicle.speed * dt;
     vehicle.z += Math.cos(vehicle.rotY) * vehicle.speed * dt;
 
-    this.resolveCircleColliders(vehicle, vehicle.radius, 0);
+    this.resolveVehicleWorldAndTraffic(vehicle);
     vehicle.x = THREE.MathUtils.clamp(vehicle.x, WORLD_BOUNDS.minX, WORLD_BOUNDS.maxX);
     vehicle.z = THREE.MathUtils.clamp(vehicle.z, WORLD_BOUNDS.minZ, WORLD_BOUNDS.maxZ);
 
@@ -1641,33 +1894,104 @@ export class GameEngine {
   }
 
   private updateCitizens(dt: number): void {
-    for (const c of this.citizens) {
-      if (c.axis === 'z') {
-        c.z += c.speed * c.dir * dt;
-        if (c.z > c.maxRange) {
-          c.z = c.maxRange;
-          c.dir = -1;
-        } else if (c.z < c.minRange) {
-          c.z = c.minRange;
-          c.dir = 1;
-        }
-        c.rotY = c.dir > 0 ? 0 : Math.PI;
-      } else {
-        c.x += c.speed * c.dir * dt;
-        if (c.x > c.maxRange) {
-          c.x = c.maxRange;
-          c.dir = -1;
-        } else if (c.x < c.minRange) {
-          c.x = c.minRange;
-          c.dir = 1;
-        }
-        c.rotY = c.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
-      }
-      const dx = this.player.x - c.x;
-      const dz = this.player.z - c.z;
-      const near = dx * dx + dz * dz < 88 * 88;
+    for (let i = 0; i < this.citizens.length; i++) {
+      const c = this.citizens[i];
+      const dxp = this.player.x - c.x;
+      const dzp = this.player.z - c.z;
+      const near = dxp * dxp + dzp * dzp < 88 * 88;
       c.actor.root.visible = near;
-      if (!near) continue;
+      if (!near && c.knockdownTimer <= 0) continue;
+
+      if (c.knockdownTimer > 0) {
+        c.knockdownTimer = Math.max(0, c.knockdownTimer - dt);
+        this.resolveCircleColliders(c, 0.36, 0);
+        this.resolveEntityAgainstVehicles(c, 0.36, 0);
+        const p = 1 - c.knockdownTimer / 1.35;
+        let lie = 1;
+        if (p < 0.2) lie = p / 0.2;
+        else if (p > 0.65) lie = Math.max(0, (1 - p) / 0.35);
+        c.actor.root.rotation.x = -lie * Math.PI * 0.45;
+        c.actor.root.position.set(c.x, lie * 0.22, c.z);
+        c.actor.root.rotation.y = c.rotY;
+        if (c.knockdownTimer === 0) {
+          c.actor.root.rotation.x = 0;
+          c.x = THREE.MathUtils.clamp(c.x, c.minX + 0.38, c.maxX - 0.38);
+          c.z = THREE.MathUtils.clamp(c.z, c.minZ + 0.38, c.maxZ - 0.38);
+        }
+        if (c.actor.mixer) c.actor.mixer.update(dt);
+        continue;
+      }
+
+      c.actor.root.rotation.x = 0;
+
+      if (c.pauseTimer > 0) {
+        c.pauseTimer = Math.max(0, c.pauseTimer - dt);
+        this.assets.setActorAnimation(c.actor, 'idle');
+      } else {
+        if (c.axis === 'z') {
+          c.z += c.speed * c.dir * dt;
+          c.x = THREE.MathUtils.lerp(c.x, c.laneCoord, Math.min(1, dt * 1.6));
+          if (c.z >= c.maxRange) {
+            c.z = c.maxRange;
+            c.dir = -1;
+            c.pauseTimer = 1.2 + Math.random() * 1.4;
+          } else if (c.z <= c.minRange) {
+            c.z = c.minRange;
+            c.dir = 1;
+            c.pauseTimer = 1.2 + Math.random() * 1.4;
+          }
+        } else {
+          c.x += c.speed * c.dir * dt;
+          c.z = THREE.MathUtils.lerp(c.z, c.laneCoord, Math.min(1, dt * 1.6));
+          if (c.x >= c.maxRange) {
+            c.x = c.maxRange;
+            c.dir = -1;
+            c.pauseTimer = 1.2 + Math.random() * 1.4;
+          } else if (c.x <= c.minRange) {
+            c.x = c.minRange;
+            c.dir = 1;
+            c.pauseTimer = 1.2 + Math.random() * 1.4;
+          }
+        }
+
+        if (c.pauseTimer <= 0 && Math.random() < 0.055 * dt) {
+          c.pauseTimer = 1.2 + Math.random() * 1.5;
+        }
+
+        this.resolveCircleColliders(c, 0.36, 0);
+        this.resolveEntityAgainstVehicles(c, 0.36, 0);
+
+        // Jaga jarak antar warga di trotoar
+        for (let j = i + 1; j < this.citizens.length; j++) {
+          const other = this.citizens[j];
+          const sdx = c.x - other.x;
+          const sdz = c.z - other.z;
+          const sDistSq = sdx * sdx + sdz * sdz;
+          if (sDistSq < 0.85 * 0.85 && sDistSq > 0.0001) {
+            const sDist = Math.sqrt(sDistSq);
+            const push = (0.85 - sDist) * 0.5;
+            c.x += (sdx / sDist) * push;
+            c.z += (sdz / sDist) * push;
+            other.x -= (sdx / sDist) * push;
+            other.z -= (sdz / sDist) * push;
+          }
+        }
+
+        c.x = THREE.MathUtils.clamp(c.x, c.minX + 0.35, c.maxX - 0.35);
+        c.z = THREE.MathUtils.clamp(c.z, c.minZ + 0.35, c.maxZ - 0.35);
+
+        const targetRot =
+          c.axis === 'z'
+            ? c.dir > 0
+              ? 0
+              : Math.PI
+            : c.dir > 0
+              ? Math.PI / 2
+              : -Math.PI / 2;
+        c.rotY = lerpAngle(c.rotY, targetRot, 1 - Math.exp(-8 * dt));
+        this.assets.setActorAnimation(c.actor, c.pauseTimer > 0 ? 'idle' : 'walk');
+      }
+
       c.actor.root.position.set(c.x, 0, c.z);
       c.actor.root.rotation.y = c.rotY;
       if (c.actor.mixer) c.actor.mixer.update(dt);
@@ -1744,6 +2068,7 @@ export class GameEngine {
           e.z += nz * e.speed * dt;
           e.rotY = Math.atan2(nx, nz);
           this.resolveCircleColliders(e, 0.44, 0);
+          this.resolveEntityAgainstVehicles(e, 0.44, 0);
           this.assets.setActorAnimation(e.actor, 'run');
         } else {
           e.rotY = Math.atan2(dx, dz);
@@ -1762,18 +2087,20 @@ export class GameEngine {
           }
         }
       } else {
-        e.patrolAngle += dt * 0.6;
-        const tx = e.homeX + Math.cos(e.patrolAngle) * 1.8;
-        const tz = e.homeZ + Math.sin(e.patrolAngle) * 1.8;
-        const pdx = tx - e.x;
-        const pdz = tz - e.z;
-        const pdist = Math.hypot(pdx, pdz);
-        if (pdist > 0.1) {
-          e.x += (pdx / pdist) * 1.3 * dt;
-          e.z += (pdz / pdist) * 1.3 * dt;
-          e.rotY = Math.atan2(pdx, pdz);
+        const hdx = e.homeX - e.x;
+        const hdz = e.homeZ - e.z;
+        const hdist = Math.hypot(hdx, hdz);
+        if (hdist > 0.6) {
+          e.x += (hdx / hdist) * 1.5 * dt;
+          e.z += (hdz / hdist) * 1.5 * dt;
+          this.resolveCircleColliders(e, 0.44, 0);
+          this.resolveEntityAgainstVehicles(e, 0.44, 0);
+          e.rotY = lerpAngle(e.rotY, Math.atan2(hdx, hdz), 1 - Math.exp(-8 * dt));
           this.assets.setActorAnimation(e.actor, 'walk');
         } else {
+          const baseLook = Math.atan2(18 - e.homeX, 26 - e.homeZ);
+          const sway = Math.sin(this.elapsedTime * 0.55 + e.homeX * 0.3 + e.homeZ * 0.2) * 0.32;
+          e.rotY = lerpAngle(e.rotY, baseLook + sway, 1 - Math.exp(-3 * dt));
           this.assets.setActorAnimation(e.actor, 'idle');
         }
       }
@@ -1796,6 +2123,33 @@ export class GameEngine {
     }
   }
 
+  private triggerPlayerKnockdown(dirX: number, dirZ: number, dmg: number, sourceName: string): void {
+    if (this.player.knockdownTimer > 0 || this.player.invulnTimer > 0 || this.player.inVehicleId || this.paused) return;
+    const norm = Math.hypot(dirX, dirZ) || 1;
+    const nx = dirX / norm;
+    const nz = dirZ / norm;
+    this.player.knockdownMax = 1.35;
+    this.player.knockdownTimer = 1.35;
+    this.player.invulnTimer = 1.55;
+    this.player.attackTimer = 0;
+    this.player.dodgeTimer = 0;
+    this.player.vx = nx * 6.4;
+    this.player.vz = nz * 6.4;
+    this.player.vy = 2.6;
+    this.player.onGround = false;
+    this.player.rotY = Math.atan2(-nx, -nz);
+    this.player.hp = Math.max(0, this.player.hp - Math.round(dmg));
+    this.audio.playHurt();
+    this.cameraRig.addTrauma(0.45);
+    this.spawnImpactFlash(this.player.x, 0.85, this.player.z, true);
+    this.spawnDustPuff(this.player.x, 0.12, this.player.z, nx * 1.4, nz * 1.4);
+    this.assets.setActorAnimation(this.playerActor, 'idle');
+    this.hud.showToast(`Tertabrak ${sourceName}! (-${Math.round(dmg)} Darah)`);
+    if (this.player.hp <= 0) {
+      this.handlePlayerDefeat();
+    }
+  }
+
   private handlePlayerDefeat(): void {
     this.paused = true;
     this.input.setBlocked(true);
@@ -1815,6 +2169,7 @@ export class GameEngine {
         this.player.hunger = Math.max(60, this.player.hunger);
         this.player.stamina = 100;
         this.player.wanted = 0;
+        this.player.knockdownTimer = 0;
         this.player.inVehicleId = null;
         this.playerActor.root.visible = true;
         this.player.x = SOLO_LANDMARKS.posRonda.x + 3;
@@ -1824,6 +2179,7 @@ export class GameEngine {
         for (const e of this.enemies) {
           if (e.tag === 'oknum_wave') e.aggro = false;
         }
+        this.syncPlayerMesh();
         this.cameraRig.snapTo(this.player.x, 0, this.player.z);
         this.paused = false;
         this.input.setBlocked(false);
@@ -2133,8 +2489,9 @@ export class GameEngine {
     }
   }
 
-  private resolveCircleColliders(entity: { x: number; z: number }, radius: number, entityY: number): void {
+  private resolveCircleColliders(entity: { x: number; z: number }, radius: number, entityY: number): boolean {
     const colliders: ColliderBox[] = this.world.colliders;
+    let collided = false;
     for (const box of colliders) {
       if (entityY >= box.height - 0.25) continue; // Bisa melompat melewati halangan rendah
       const closestX = Math.max(box.minX, Math.min(entity.x, box.maxX));
@@ -2143,6 +2500,7 @@ export class GameEngine {
       const dz = entity.z - closestZ;
       const distSq = dx * dx + dz * dz;
       if (distSq < radius * radius) {
+        collided = true;
         const dist = Math.sqrt(distSq);
         if (dist > 0.0001) {
           const push = radius - dist;
@@ -2161,17 +2519,228 @@ export class GameEngine {
         }
       }
     }
+    return collided;
+  }
+
+  private getVehicleHitCircles(
+    x: number,
+    z: number,
+    rotY: number,
+    kind: VehicleKind,
+  ): Array<{ x: number; z: number; r: number }> {
+    const fx = Math.sin(rotY);
+    const fz = Math.cos(rotY);
+    if (kind === 'car') {
+      return [
+        { x: x - fx * 1.25, z: z - fz * 1.25, r: 0.94 },
+        { x, z, r: 0.96 },
+        { x: x + fx * 1.25, z: z + fz * 1.25, r: 0.94 },
+      ];
+    }
+    if (kind === 'motor') {
+      return [
+        { x: x - fx * 0.45, z: z - fz * 0.45, r: 0.44 },
+        { x: x + fx * 0.45, z: z + fz * 0.45, r: 0.44 },
+      ];
+    }
+    return [
+      { x: x - fx * 0.42, z: z - fz * 0.42, r: 0.38 },
+      { x: x + fx * 0.42, z: z + fz * 0.42, r: 0.38 },
+    ];
+  }
+
+  private pushOutOfCircle(
+    entity: { x: number; z: number },
+    entityRadius: number,
+    cx: number,
+    cz: number,
+    circleRadius: number,
+  ): void {
+    const dx = entity.x - cx;
+    const dz = entity.z - cz;
+    const minDist = entityRadius + circleRadius;
+    const distSq = dx * dx + dz * dz;
+    if (distSq < minDist * minDist) {
+      const dist = Math.sqrt(distSq);
+      const push = minDist - dist;
+      const nx = dist > 0.0001 ? dx / dist : 1;
+      const nz = dist > 0.0001 ? dz / dist : 0;
+      entity.x += nx * push;
+      entity.z += nz * push;
+    }
+  }
+
+  private resolveEntityAgainstVehicles(
+    entity: { x: number; z: number },
+    radius: number,
+    entityY: number,
+    ignoreVehicleId?: string | null,
+  ): void {
+    for (const v of this.vehicles) {
+      if (ignoreVehicleId && v.id === ignoreVehicleId) continue;
+      const roofH = v.kind === 'car' ? 1.54 : v.kind === 'motor' ? 0.98 : 0.9;
+      if (entityY >= roofH - 0.22) continue;
+      for (const vc of this.getVehicleHitCircles(v.x, v.z, v.rotY, v.kind)) {
+        this.pushOutOfCircle(entity, radius, vc.x, vc.z, vc.r);
+      }
+    }
+    for (const tv of this.trafficVehicles) {
+      const roofH = tv.kind === 'car' ? 1.54 : tv.kind === 'motor' ? 0.98 : 0.9;
+      if (entityY >= roofH - 0.22) continue;
+      for (const vc of this.getVehicleHitCircles(tv.x, tv.z, tv.rotY, tv.kind)) {
+        this.pushOutOfCircle(entity, radius, vc.x, vc.z, vc.r);
+      }
+    }
+  }
+
+  private resolveVehicleWorldAndTraffic(vehicle: VehicleEntity): void {
+    let maxWallPush = 0;
+
+    // 1. Multi-lingkaran terhadap bangunan, tiang PJU, pagar & Stadion Manahan
+    for (let pass = 0; pass < 2; pass++) {
+      const circles = this.getVehicleHitCircles(vehicle.x, vehicle.z, vehicle.rotY, vehicle.kind);
+      for (const hc of circles) {
+        const probe = { x: hc.x, z: hc.z };
+        this.resolveCircleColliders(probe, hc.r, 0);
+        const px = probe.x - hc.x;
+        const pz = probe.z - hc.z;
+        const pLen = Math.hypot(px, pz);
+        if (pLen > 0.0001) {
+          vehicle.x += px;
+          vehicle.z += pz;
+          maxWallPush = Math.max(maxWallPush, pLen);
+        }
+      }
+    }
+    if (maxWallPush > 0.008) {
+      if (Math.abs(vehicle.speed) > 8.5) {
+        this.cameraRig.addTrauma(0.14);
+        this.audio.playHurt();
+      }
+      vehicle.speed *= Math.max(0.25, 1 - Math.min(0.65, maxWallPush * 4.5));
+    }
+
+    // 2. Kendaraan parkir lain (dorong ringan jika tersenggol)
+    for (const other of this.vehicles) {
+      if (other === vehicle) continue;
+      const myCircles = this.getVehicleHitCircles(vehicle.x, vehicle.z, vehicle.rotY, vehicle.kind);
+      const otherCircles = this.getVehicleHitCircles(other.x, other.z, other.rotY, other.kind);
+      for (const mc of myCircles) {
+        for (const oc of otherCircles) {
+          const dx = mc.x - oc.x;
+          const dz = mc.z - oc.z;
+          const minD = mc.r + oc.r;
+          const dSq = dx * dx + dz * dz;
+          if (dSq < minD * minD) {
+            const d = Math.sqrt(dSq);
+            const push = minD - d;
+            const nx = d > 0.001 ? dx / d : 1;
+            const nz = d > 0.001 ? dz / d : 0;
+            vehicle.x += nx * push * 0.65;
+            vehicle.z += nz * push * 0.65;
+            other.x -= nx * push * 0.35;
+            other.z -= nz * push * 0.35;
+            this.resolveCircleColliders(other, other.radius, 0);
+            other.mesh.position.set(other.x, 0, other.z);
+            vehicle.speed *= 0.72;
+          }
+        }
+      }
+    }
+
+    // 3. Kendaraan lalu lintas AI
+    for (const tv of this.trafficVehicles) {
+      const myCircles = this.getVehicleHitCircles(vehicle.x, vehicle.z, vehicle.rotY, vehicle.kind);
+      const tvCircles = this.getVehicleHitCircles(tv.x, tv.z, tv.rotY, tv.kind);
+      for (const mc of myCircles) {
+        for (const tc of tvCircles) {
+          const dx = mc.x - tc.x;
+          const dz = mc.z - tc.z;
+          const minD = mc.r + tc.r;
+          const dSq = dx * dx + dz * dz;
+          if (dSq < minD * minD) {
+            const d = Math.sqrt(dSq);
+            const push = minD - d;
+            const nx = d > 0.001 ? dx / d : 1;
+            const nz = d > 0.001 ? dz / d : 0;
+            vehicle.x += nx * push;
+            vehicle.z += nz * push;
+            vehicle.speed *= 0.45;
+            tv.curSpeed = 0;
+          }
+        }
+      }
+    }
+
+    // 4. Railbus Batara Kresna (z = 32.8)
+    const trainMinX = this.bataraX - 7.8;
+    const trainMaxX = this.bataraX + 7.8;
+    const trainMinZ = 31.5;
+    const trainMaxZ = 34.1;
+    for (const mc of this.getVehicleHitCircles(vehicle.x, vehicle.z, vehicle.rotY, vehicle.kind)) {
+      const cx = Math.max(trainMinX, Math.min(mc.x, trainMaxX));
+      const cz = Math.max(trainMinZ, Math.min(mc.z, trainMaxZ));
+      const dx = mc.x - cx;
+      const dz = mc.z - cz;
+      const dSq = dx * dx + dz * dz;
+      if (dSq < mc.r * mc.r) {
+        const d = Math.sqrt(dSq);
+        const push = mc.r - d;
+        const nx = d > 0.001 ? dx / d : 0;
+        const nz = d > 0.001 ? dz / d : vehicle.z >= 32.8 ? 1 : -1;
+        vehicle.x += nx * push;
+        vehicle.z += nz * push;
+        vehicle.speed = -vehicle.speed * 0.35;
+        this.damagePlayer(12, 'Railbus Batara Kresna');
+      }
+    }
+
+    // 5. Warga pejalan kaki tersenggol kendaraan pemain -> jatuh & bangun kembali
+    if (Math.abs(vehicle.speed) > 2.8) {
+      const myCircles = this.getVehicleHitCircles(vehicle.x, vehicle.z, vehicle.rotY, vehicle.kind);
+      for (const c of this.citizens) {
+        if (c.knockdownTimer > 0) continue;
+        for (const mc of myCircles) {
+          const dx = c.x - mc.x;
+          const dz = c.z - mc.z;
+          const minD = mc.r + 0.42;
+          const dSq = dx * dx + dz * dz;
+          if (dSq < minD * minD) {
+            const d = Math.sqrt(dSq);
+            const push = minD + 0.25 - d;
+            const nx = d > 0.001 ? dx / d : 1;
+            const nz = d > 0.001 ? dz / d : 0;
+            c.x += nx * push;
+            c.z += nz * push;
+            c.knockdownTimer = 1.35;
+            this.assets.setActorAnimation(c.actor, 'idle');
+            vehicle.speed *= 0.85;
+            break;
+          }
+        }
+      }
+    }
   }
 
   private syncPlayerMesh(): void {
-    this.playerActor.root.position.set(this.player.x, this.player.y, this.player.z);
-    this.playerActor.root.rotation.y = this.player.rotY;
+    let visualY = this.player.y;
+    let rotX = 0;
+    let rotZ = 0;
     if (this.player.inVehicleId) {
       const veh = this.vehicles.find((v) => v.id === this.player.inVehicleId);
-      this.playerActor.root.rotation.z = veh ? veh.mesh.rotation.z : 0;
-    } else {
-      this.playerActor.root.rotation.z = 0;
+      rotZ = veh ? veh.mesh.rotation.z : 0;
+    } else if (this.player.knockdownTimer > 0) {
+      const elapsed = 1 - this.player.knockdownTimer / Math.max(0.1, this.player.knockdownMax);
+      let lieFactor = 1;
+      if (elapsed < 0.2) lieFactor = elapsed / 0.2;
+      else if (elapsed > 0.65) lieFactor = Math.max(0, (1 - elapsed) / 0.35);
+      rotX = -lieFactor * Math.PI * 0.46;
+      visualY = Math.max(0, this.player.y) + lieFactor * 0.24;
     }
+    this.playerActor.root.position.set(this.player.x, visualY, this.player.z);
+    this.playerActor.root.rotation.x = rotX;
+    this.playerActor.root.rotation.y = this.player.rotY;
+    this.playerActor.root.rotation.z = rotZ;
   }
 
   private spawnImpactFlash(x: number, y: number, z: number, heavy: boolean): void {
@@ -2209,72 +2778,271 @@ export class GameEngine {
     }
   }
 
+  private isTrafficGreen(axis: 'x' | 'z'): boolean {
+    const cycle = this.elapsedTime % 20;
+    if (axis === 'x') return cycle < 8.5;
+    return cycle >= 10.0 && cycle < 18.5;
+  }
+
   private updateTrafficVehicles(dt: number): void {
+    const nowGreenX = this.isTrafficGreen('x');
+    const nowGreenZ = this.isTrafficGreen('z');
+
     for (const tv of this.trafficVehicles) {
+      if (tv.turnCooldown > 0) tv.turnCooldown = Math.max(0, tv.turnCooldown - dt);
+
+      const fx = Math.sin(tv.rotY);
+      const fz = Math.cos(tv.rotY);
       let targetSpeed = tv.baseSpeed;
-      const pFwd = tv.axis === 'z' ? (this.player.z - tv.z) * tv.dir : (this.player.x - tv.x) * tv.dir;
-      const pLat = tv.axis === 'z' ? Math.abs(this.player.x - tv.x) : Math.abs(this.player.z - tv.z);
-      if (pLat < 2.4 && pFwd > -0.6 && pFwd < tv.length * 0.5 + 5.5) {
-        targetSpeed = 0;
+
+      // 1. Hentikan jika pemain baru tertabrak atau terlalu dekat di jalur depan
+      if (!this.player.inVehicleId && this.player.y < 1.35) {
+        const pdx = this.player.x - tv.x;
+        const pdz = this.player.z - tv.z;
+        const pFwd = pdx * fx + pdz * fz;
+        const pLat = Math.abs(pdx * -fz + pdz * fx);
+        if (this.player.knockdownTimer > 0) {
+          if (pLat < 2.2 && pFwd > -0.5 && pFwd < tv.length * 0.5 + 5.0) {
+            targetSpeed = 0;
+          }
+        } else if (pLat < 1.35 && pFwd > 0.4 && pFwd < tv.length * 0.5 + 3.2) {
+          // Rem perlahan saat pejalan kaki di depan, namun kecepatan masih bisa menabrak jika mendadak menyeberang
+          targetSpeed = Math.min(targetSpeed, pFwd < tv.length * 0.5 + 1.4 ? 1.0 : 3.2);
+        }
       }
 
+      // 2. Hormati kendaraan pemain/parkir di depan
       for (const pv of this.vehicles) {
-        if (pv.occupied) continue;
-        const fwd = tv.axis === 'z' ? (pv.z - tv.z) * tv.dir : (pv.x - tv.x) * tv.dir;
-        const lat = tv.axis === 'z' ? Math.abs(pv.x - tv.x) : Math.abs(pv.z - tv.z);
-        if (lat < 2.0 && fwd > 0 && fwd < tv.length * 0.5 + 4.4) {
-          targetSpeed = 0;
-          break;
+        const dx = pv.x - tv.x;
+        const dz = pv.z - tv.z;
+        const fwd = dx * fx + dz * fz;
+        const lat = Math.abs(dx * -fz + dz * fx);
+        const otherHalf = pv.kind === 'car' ? 2.1 : 1.0;
+        const corridorW = tv.kind === 'car' ? 1.85 : 1.35;
+        if (lat < corridorW && fwd > 0 && fwd < tv.length * 0.5 + otherHalf + 3.6) {
+          targetSpeed = Math.min(targetSpeed, fwd < tv.length * 0.5 + otherHalf + 1.4 ? 0 : 2.2);
         }
       }
 
+      // 3. Jaga jarak aman dengan semua traffic (termasuk yang sedang belok atau di bundaran)
       for (const other of this.trafficVehicles) {
-        if (other === tv || other.axis !== tv.axis) continue;
-        const lat = tv.axis === 'z' ? Math.abs(other.x - tv.x) : Math.abs(other.z - tv.z);
-        const fwd = tv.axis === 'z' ? (other.z - tv.z) * tv.dir : (other.x - tv.x) * tv.dir;
-        if (lat < 1.8 && fwd > 0 && fwd < tv.length * 0.5 + 5.8) {
-          targetSpeed = Math.min(targetSpeed, other.curSpeed);
+        if (other === tv) continue;
+        const dx = other.x - tv.x;
+        const dz = other.z - tv.z;
+        const fwd = dx * fx + dz * fz;
+        const lat = Math.abs(dx * -fz + dz * fx);
+        const otherHalf = other.length * 0.5;
+        const corridorW = tv.kind === 'car' || other.kind === 'car' ? 1.8 : 1.2;
+        if (lat < corridorW && fwd > 0 && fwd < tv.length * 0.5 + otherHalf + 4.4) {
+          if (fwd < tv.length * 0.5 + otherHalf + 1.7) {
+            targetSpeed = 0;
+          } else {
+            targetSpeed = Math.min(targetSpeed, Math.max(0, other.curSpeed * 0.9));
+          }
         }
       }
 
-      tv.curSpeed = THREE.MathUtils.lerp(tv.curSpeed, targetSpeed, 1 - Math.exp(-5.5 * dt));
-      if (tv.axis === 'z') {
-        tv.z += tv.curSpeed * tv.dir * dt;
-        if (tv.dir < 0 && tv.z < tv.minCoord) tv.z = tv.maxCoord;
-        else if (tv.dir > 0 && tv.z > tv.maxCoord) tv.z = tv.minCoord;
-      } else {
-        tv.x += tv.curSpeed * tv.dir * dt;
-        if (tv.dir < 0 && tv.x < tv.minCoord) tv.x = tv.maxCoord;
-        else if (tv.dir > 0 && tv.x > tv.maxCoord) tv.x = tv.minCoord;
+      // 4. Batara Kresna Railbus di Jl. Slamet Riyadi (z = 32.8): patuhi lintasan kereta
+      if (tv.axis === 'z' && !tv.inRoundabout) {
+        const distRail = (32.8 - tv.z) * tv.dir;
+        const nearTrain = Math.abs(tv.x - this.bataraX) < 16.5;
+        if (nearTrain && distRail > 2.2 && distRail < tv.length * 0.5 + 8.5) {
+          targetSpeed = 0;
+        }
       }
 
-      // Belok halus memutari Monumen Bundaran Gladag (18, 26)
-      let renderX = tv.x;
-      let renderZ = tv.z;
-      let renderRotY = tv.rotY;
-      if (tv.axis === 'x') {
-        const dx = tv.x - 18;
-        if (Math.abs(dx) < 10.5 && Math.abs(tv.z - 26) < 8.4) {
-          const arc = 0.5 + 0.5 * Math.cos((dx / 10.5) * Math.PI);
-          const side = tv.z >= 26 ? 1 : -1;
-          const targetZ = 26 + side * 8.4;
-          renderZ = THREE.MathUtils.lerp(tv.z, targetZ, arc);
-          const slope = -0.5 * (Math.PI / 10.5) * Math.sin((dx / 10.5) * Math.PI) * (targetZ - tv.z);
-          renderRotY = tv.rotY - tv.dir * Math.atan(slope);
-        }
-      } else {
-        const dz = tv.z - 26;
-        if (Math.abs(dz) < 10.5 && Math.abs(tv.x - 18) < 8.4) {
-          const arc = 0.5 + 0.5 * Math.cos((dz / 10.5) * Math.PI);
-          const side = tv.x >= 18 ? 1 : -1;
-          const targetX = 18 + side * 8.4;
-          renderX = THREE.MathUtils.lerp(tv.x, targetX, arc);
-          const slope = -0.5 * (Math.PI / 10.5) * Math.sin((dz / 10.5) * Math.PI) * (targetX - tv.x);
-          renderRotY = tv.rotY + tv.dir * Math.atan(slope);
+      // 5. Lampu lalu lintas & antrean persimpangan
+      if (!tv.inRoundabout) {
+        const axisGreen = tv.axis === 'x' ? nowGreenX : nowGreenZ;
+        for (const j of SOLO_JUNCTIONS) {
+          if (j.isRoundabout) continue;
+          const onRoad = tv.axis === 'x' ? Math.abs(tv.roadCoord - j.z) < 1.5 : Math.abs(tv.roadCoord - j.x) < 1.5;
+          if (!onRoad) continue;
+          const crossHalf = (tv.axis === 'x' ? j.nsWidth : j.ewWidth) * 0.5;
+          const distCenter = tv.axis === 'x' ? (j.x - tv.x) * tv.dir : (j.z - tv.z) * tv.dir;
+          const stopDist = distCenter - tv.length * 0.5 - crossHalf - 0.9;
+
+          if (!axisGreen && stopDist > -0.6 && stopDist < 9.5) {
+            targetSpeed = stopDist < 0.5 ? 0 : Math.min(targetSpeed, Math.max(0.8, stopDist * 1.1));
+          } else if (stopDist > -0.4 && stopDist < 7.0) {
+            // Tunggu bila masih ada kendaraan melintang di dalam kotak persimpangan
+            const blockedBox = this.trafficVehicles.some(
+              (other) =>
+                other !== tv &&
+                other.axis !== tv.axis &&
+                Math.abs(other.x - j.x) < j.nsWidth * 0.65 &&
+                Math.abs(other.z - j.z) < j.ewWidth * 0.65,
+            );
+            if (blockedBox) targetSpeed = 0;
+          }
         }
       }
-      tv.mesh.position.set(renderX, 0, renderZ);
-      tv.mesh.rotation.y = renderRotY;
+
+      const accelRate = targetSpeed < tv.curSpeed ? 6.8 : 4.2;
+      tv.curSpeed = THREE.MathUtils.lerp(tv.curSpeed, targetSpeed, 1 - Math.exp(-accelRate * dt));
+
+      // 6. Navigasi Bundaran Gladag (LHT searah jarum jam: East -> South -> West -> North)
+      if (!tv.inRoundabout && tv.turnCooldown <= 0) {
+        const gdx = tv.x - GLADAG_CENTER.x;
+        const gdz = tv.z - GLADAG_CENTER.z;
+        const gDist = Math.hypot(gdx, gdz);
+        const approachDot = (-gdx * fx - gdz * fz) / (gDist || 1);
+        if (gDist <= 10.6 && gDist >= 5.2 && approachDot > 0.35) {
+          const candidates: Array<{ axis: 'x' | 'z'; dir: number; roadCoord: number; weight: number }> = [
+            { axis: 'x' as const, dir: 1, roadCoord: GLADAG_CENTER.z, weight: 0 },
+            { axis: 'x' as const, dir: -1, roadCoord: GLADAG_CENTER.z, weight: 0 },
+            { axis: 'z' as const, dir: 1, roadCoord: GLADAG_CENTER.x, weight: 0 },
+            { axis: 'z' as const, dir: -1, roadCoord: GLADAG_CENTER.x, weight: 0 },
+          ].filter((c) => !(c.axis === tv.axis && c.dir === -tv.dir));
+
+          const straight = candidates.find((c) => c.axis === tv.axis && c.dir === tv.dir);
+          const turns = candidates.filter((c) => c !== straight);
+          const roll = Math.random();
+          const chosen = roll < 0.58 && straight ? straight : turns[Math.floor(Math.random() * turns.length)] ?? candidates[0];
+
+          tv.inRoundabout = true;
+          tv.roundaboutAngle = Math.atan2(gdz, gdx);
+          tv.roundaboutExitDir = { axis: chosen.axis, dir: chosen.dir, roadCoord: chosen.roadCoord };
+        }
+      }
+
+      if (tv.inRoundabout && tv.roundaboutExitDir) {
+        const ringR = 8.4;
+        tv.roundaboutAngle += (tv.curSpeed / ringR) * dt;
+        const curR = Math.hypot(tv.x - GLADAG_CENTER.x, tv.z - GLADAG_CENTER.z);
+        const nextR = THREE.MathUtils.lerp(Math.max(6.2, curR), ringR, 1 - Math.exp(-6.0 * dt));
+
+        tv.x = GLADAG_CENTER.x + Math.cos(tv.roundaboutAngle) * nextR;
+        tv.z = GLADAG_CENTER.z + Math.sin(tv.roundaboutAngle) * nextR;
+        const tangentRot = Math.atan2(-Math.sin(tv.roundaboutAngle), Math.cos(tv.roundaboutAngle));
+        tv.rotY = lerpAngle(tv.rotY, tangentRot, 1 - Math.exp(-10 * dt));
+
+        const ex = tv.roundaboutExitDir;
+        const exFx = ex.axis === 'x' ? ex.dir : 0;
+        const exFz = ex.axis === 'z' ? ex.dir : 0;
+        const exLeftX = exFz;
+        const exLeftZ = -exFx;
+        const exitTheta = Math.atan2(
+          exFz * ringR + exLeftZ * tv.laneOffset,
+          exFx * ringR + exLeftX * tv.laneOffset,
+        );
+        const normAngleDiff = ((exitTheta - tv.roundaboutAngle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+        if (normAngleDiff < 0.16 || normAngleDiff > Math.PI * 2 - 0.1) {
+          const exitRoad = SOLO_ROADS.find((r) => r.axis === ex.axis && Math.abs(r.coord - ex.roadCoord) < 1);
+          tv.inRoundabout = false;
+          tv.roundaboutExitDir = null;
+          tv.axis = ex.axis;
+          tv.dir = ex.dir;
+          tv.roadCoord = ex.roadCoord;
+          if (exitRoad) {
+            tv.minCoord = exitRoad.min + 6;
+            tv.maxCoord = exitRoad.max - 6;
+            tv.laneOffset = tv.kind === 'car' ? Math.min(2.9, exitRoad.width * 0.24) : Math.min(4.2, exitRoad.width * 0.36);
+          }
+          tv.turnCooldown = 2.6;
+        }
+      } else {
+        // Pergerakan di jalur LHT (kiri jalan) & belokan mulus di persimpangan
+        const hFx = tv.axis === 'x' ? tv.dir : 0;
+        const hFz = tv.axis === 'z' ? tv.dir : 0;
+        const targetRot = Math.atan2(hFx, hFz);
+        tv.rotY = lerpAngle(tv.rotY, targetRot, 1 - Math.exp(-8.5 * dt));
+
+        if (tv.axis === 'x') {
+          tv.x += tv.curSpeed * tv.dir * dt;
+          const targetZ = tv.roadCoord - tv.dir * tv.laneOffset;
+          tv.z = THREE.MathUtils.lerp(tv.z, targetZ, 1 - Math.exp(-7.0 * dt));
+          if (tv.dir > 0 && tv.x >= tv.maxCoord) {
+            tv.x = tv.maxCoord;
+            tv.dir = -1;
+            tv.turnCooldown = 1.5;
+          } else if (tv.dir < 0 && tv.x <= tv.minCoord) {
+            tv.x = tv.minCoord;
+            tv.dir = 1;
+            tv.turnCooldown = 1.5;
+          }
+        } else {
+          tv.z += tv.curSpeed * tv.dir * dt;
+          const targetX = tv.roadCoord + tv.dir * tv.laneOffset;
+          tv.x = THREE.MathUtils.lerp(tv.x, targetX, 1 - Math.exp(-7.0 * dt));
+          if (tv.dir > 0 && tv.z >= tv.maxCoord) {
+            tv.z = tv.maxCoord;
+            tv.dir = -1;
+            tv.turnCooldown = 1.5;
+          } else if (tv.dir < 0 && tv.z <= tv.minCoord) {
+            tv.z = tv.minCoord;
+            tv.dir = 1;
+            tv.turnCooldown = 1.5;
+          }
+        }
+
+        // Kesempatan berbelok 90° di persimpangan reguler
+        if (tv.turnCooldown <= 0 && tv.curSpeed > 1.2) {
+          for (const j of SOLO_JUNCTIONS) {
+            if (j.isRoundabout) continue;
+            const onThis = tv.axis === 'x' ? Math.abs(tv.roadCoord - j.z) < 1.5 : Math.abs(tv.roadCoord - j.x) < 1.5;
+            if (!onThis) continue;
+            const alignCoord = tv.axis === 'x' ? tv.x - j.x : tv.z - j.z;
+            if (Math.abs(alignCoord) < 0.75) {
+              if (Math.random() < 0.34) {
+                const newAxis: 'x' | 'z' = tv.axis === 'x' ? 'z' : 'x';
+                const newCoord = newAxis === 'x' ? j.z : j.x;
+                const nextRoad = SOLO_ROADS.find((r) => r.axis === newAxis && Math.abs(r.coord - newCoord) < 1.2);
+                if (nextRoad) {
+                  const canNeg = (newAxis === 'z' ? tv.z : tv.x) - nextRoad.min > 18;
+                  const canPos = nextRoad.max - (newAxis === 'z' ? tv.z : tv.x) > 18;
+                  if (canNeg || canPos) {
+                    tv.axis = newAxis;
+                    tv.roadCoord = nextRoad.coord;
+                    tv.minCoord = nextRoad.min + 6;
+                    tv.maxCoord = nextRoad.max - 6;
+                    tv.dir = canNeg && canPos ? (Math.random() < 0.5 ? 1 : -1) : canPos ? 1 : -1;
+                    tv.laneOffset = tv.kind === 'car' ? Math.min(2.9, nextRoad.width * 0.24) : Math.min(4.2, nextRoad.width * 0.36);
+                    tv.turnCooldown = 3.2;
+                    break;
+                  }
+                }
+              }
+              tv.turnCooldown = 1.6;
+              break;
+            }
+          }
+        }
+      }
+
+      tv.mesh.position.set(tv.x, 0, tv.z);
+      tv.mesh.rotation.y = tv.rotY;
+
+      if (tv.rider?.mixer && tv.curSpeed > 0.35) {
+        tv.rider.mixer.update(dt * Math.min(1.45, Math.max(0.5, tv.curSpeed / 5.4)));
+      }
+
+      // 7. Deteksi tabrakan langsung ke pemain yang berjalan kaki -> jatuh & bangun kembali
+      if (!this.player.inVehicleId && this.player.knockdownTimer <= 0 && this.player.y < 1.35 && tv.curSpeed > 2.2) {
+        const hitCircles = this.getVehicleHitCircles(tv.x, tv.z, tv.rotY, tv.kind);
+        for (const hc of hitCircles) {
+          const hdx = this.player.x - hc.x;
+          const hdz = this.player.z - hc.z;
+          const hDist = Math.hypot(hdx, hdz);
+          if (hDist < hc.r + 0.42) {
+            const pPush = hc.r + 0.52 - hDist;
+            const nx = hDist > 0.001 ? hdx / hDist : Math.sin(tv.rotY);
+            const nz = hDist > 0.001 ? hdz / hDist : Math.cos(tv.rotY);
+            this.player.x += nx * pPush;
+            this.player.z += nz * pPush;
+            const vehTitle =
+              tv.kind === 'car' ? 'Mobil Lalu Lintas' : tv.kind === 'motor' ? 'Pengendara Motor' : 'Pesepeda Solo';
+            this.triggerPlayerKnockdown(
+              Math.sin(tv.rotY) + nx * 0.45,
+              Math.cos(tv.rotY) + nz * 0.45,
+              tv.kind === 'car' ? 14 : tv.kind === 'motor' ? 9 : 5,
+              vehTitle,
+            );
+            tv.curSpeed *= 0.35;
+            break;
+          }
+        }
+      }
     }
   }
 

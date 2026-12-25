@@ -11,6 +11,7 @@ export class InputController {
   private queuedWeaponSlot: number | null = null;
   private camDeltaYaw = 0;
   private camDeltaPitch = 0;
+  private camDeltaZoom = 0;
 
   // Touch state
   private touchMoveX = 0;
@@ -49,6 +50,7 @@ export class InputController {
       this.queuedInteract = false;
       this.queuedVehicle = false;
       this.queuedWeaponSlot = null;
+      this.camDeltaZoom = 0;
       this.touchMoveX = 0;
       this.touchMoveY = 0;
       this.touchSprint = false;
@@ -91,6 +93,7 @@ export class InputController {
       weaponSlotPressed: !this.blocked ? this.queuedWeaponSlot : null,
       camDeltaYaw: this.blocked ? 0 : this.camDeltaYaw,
       camDeltaPitch: this.blocked ? 0 : this.camDeltaPitch,
+      camDeltaZoom: this.blocked ? 0 : this.camDeltaZoom,
     };
 
     this.queuedAttack = false;
@@ -102,6 +105,7 @@ export class InputController {
     this.queuedWeaponSlot = null;
     this.camDeltaYaw = 0;
     this.camDeltaPitch = 0;
+    this.camDeltaZoom = 0;
 
     return snap;
   }
@@ -181,6 +185,16 @@ export class InputController {
     };
     this.canvas.addEventListener('pointerup', endOrbit);
     this.canvas.addEventListener('pointercancel', endOrbit);
+
+    this.canvas.addEventListener(
+      'wheel',
+      (e) => {
+        if (this.blocked) return;
+        e.preventDefault();
+        this.camDeltaZoom += Math.sign(e.deltaY) * 0.08;
+      },
+      { passive: false },
+    );
 
     // Virtual joystick
     const maxRadius = 40;

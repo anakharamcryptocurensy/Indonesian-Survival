@@ -907,6 +907,12 @@
     }
   }
 
+  @media (max-width: 860px) {
+    .hide-compact {
+      display: none;
+    }
+  }
+
   @media (max-height: 540px) {
     .title-screen {
       padding: 0.65rem;
@@ -996,8 +1002,11 @@
     .hud-btn {
       min-block-size: 44px;
       min-inline-size: 44px;
-      padding: 0.22rem 0.45rem;
+      padding: 0.2rem 0.36rem;
       font-size: 0.64rem;
+    }
+    .desktop-hints {
+      display: none;
     }
     .joystick-zone {
       width: 132px;

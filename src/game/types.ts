@@ -147,6 +147,12 @@ export interface CitizenEntity {
   laneCoord: number;
   minRange: number;
   maxRange: number;
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+  pauseTimer: number;
+  knockdownTimer: number;
 }
 
 export interface VehicleEntity {
@@ -189,6 +195,8 @@ export interface PlayerState {
   attackKind: 'none' | 'light' | 'heavy';
   attackHitApplied: boolean;
   dodgeTimer: number;
+  knockdownTimer: number;
+  knockdownMax: number;
   invulnTimer: number;
   coyoteTimer: number;
   inVehicleId: string | null;
@@ -233,4 +241,5 @@ export interface InputSnapshot {
   weaponSlotPressed: number | null;
   camDeltaYaw: number;
   camDeltaPitch: number;
+  camDeltaZoom: number;
 }

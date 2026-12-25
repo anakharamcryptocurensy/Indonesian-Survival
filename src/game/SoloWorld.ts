@@ -2,11 +2,15 @@ import * as THREE from 'three';
 import type { AssetLoader } from './AssetLoader.ts';
 import { createSkyDome, type AtmosphereRefs, type LocalLightAnchor } from './Atmosphere.ts';
 import {
+  GLADAG_CENTER,
   KALI_PEPE_HALF_W,
   KALI_PEPE_Z,
   SOLO_BRIDGES_X,
+  SOLO_JUNCTIONS,
   SOLO_LANDMARKS,
   SOLO_ROADS,
+  SOLO_SIDEWALK_SEGMENTS,
+  getRoadSegments,
   isPointOnRoadOrCanal,
 } from './SoloMapData.ts';
 import { patchWorldWeatherShader } from './Shaders.ts';
@@ -69,6 +73,19 @@ export function buildSoloWorld(scene: THREE.Scene, assets: AssetLoader): SoloWor
     return box;
   };
 
+  const addModelCollider = (obj: THREE.Object3D, height: number, label: string, shrinkXZ = 0.25): void => {
+    obj.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(obj);
+    colliders.push({
+      minX: box.min.x + shrinkXZ,
+      maxX: box.max.x - shrinkXZ,
+      minZ: box.min.z + shrinkXZ,
+      maxZ: box.max.z - shrinkXZ,
+      height,
+      label,
+    });
+  };
+
   const sky = createSkyDome();
   scene.add(sky.mesh);
 
@@ -105,7 +122,7 @@ export function buildSoloWorld(scene: THREE.Scene, assets: AssetLoader): SoloWor
   const monumen = assets.spawnProp('monumen_gladag');
   monumen.position.set(SOLO_LANDMARKS.bundaranGladag.x, 0, SOLO_LANDMARKS.bundaranGladag.z);
   scene.add(monumen);
-  addBoxCollider(SOLO_LANDMARKS.bundaranGladag.x, SOLO_LANDMARKS.bundaranGladag.z, 5.4, 5.4, 8.6, 'Monumen Slamet Riyadi');
+  addBoxCollider(SOLO_LANDMARKS.bundaranGladag.x, SOLO_LANDMARKS.bundaranGladag.z, 6.8, 6.8, 8.6, 'Monumen Slamet Riyadi');
   registerFootprint(SOLO_LANDMARKS.bundaranGladag.x, SOLO_LANDMARKS.bundaranGladag.z, 10, 10);
 
   // Gapura Makutha Surakarta melintangi Jl. Slamet Riyadi di timur Ngarsopuro (x = -8, z = 26)
@@ -137,7 +154,7 @@ export function buildSoloWorld(scene: THREE.Scene, assets: AssetLoader): SoloWor
   const pendopoBalai = assets.spawnProp('pendopo_solo');
   pendopoBalai.position.set(-4, 0, -24);
   scene.add(pendopoBalai);
-  addBoxCollider(-4, -24, 13.6, 13.6, 8.6, 'Pendopo Balai Kota Surakarta');
+  addModelCollider(pendopoBalai, 8.6, 'Pendopo Balai Kota Surakarta', 0.55);
   addSignBoard(scene, 'BALAI KOTA SURAKARTA', 'Jl. Jend. Sudirman No. 2', 4.6, 4.2, -21, 5.6, 1.35, '#193b2d', '#f4d35e', Math.PI / 2);
   registerFootprint(-1, -15, 20, 20);
   interactables.push({
@@ -213,7 +230,7 @@ export function buildSoloWorld(scene: THREE.Scene, assets: AssetLoader): SoloWor
   pasarGedeEast.position.set(36, 0, -64);
   pasarGedeEast.rotation.y = 0;
   scene.add(pasarGedeEast);
-  addBoxCollider(36, -64, 15.6, 10.8, 9.2, 'Pasar Gede Hardjonagoro');
+  addModelCollider(pasarGedeEast, 9.2, 'Pasar Gede Hardjonagoro', 0.35);
   addSignBoard(scene, 'PASAR GEDE HARDJONAGORO', 'Jl. Urip Sumohardjo · Sudiroprajan', 36, 5.65, -58.8, 5.8, 1.3, '#2b1e16', '#f4d35e', 0);
   registerFootprint(36, -64, 14, 12);
 
@@ -221,7 +238,7 @@ export function buildSoloWorld(scene: THREE.Scene, assets: AssetLoader): SoloWor
   pasarGedeFruit.position.set(-2, 0, -64);
   pasarGedeFruit.scale.set(0.75, 0.85, 0.78);
   scene.add(pasarGedeFruit);
-  addBoxCollider(-2, -64, 11.8, 8.6, 7.8, 'Pasar Buah Barat');
+  addModelCollider(pasarGedeFruit, 7.8, 'Pasar Buah Barat', 0.35);
   registerFootprint(-2, -64, 11, 10);
 
   const crateMat = new THREE.MeshStandardMaterial({ color: 0x9b6b3e, roughness: 0.85 });
@@ -290,7 +307,7 @@ export function buildSoloWorld(scene: THREE.Scene, assets: AssetLoader): SoloWor
   mangkunegaran.position.set(SOLO_LANDMARKS.puraMangkunegaran.x, 0, SOLO_LANDMARKS.puraMangkunegaran.z);
   mangkunegaran.scale.set(1.25, 1.15, 1.25);
   scene.add(mangkunegaran);
-  addBoxCollider(-48, -14, 17, 17, 9.8, 'Pura Mangkunegaran');
+  addModelCollider(mangkunegaran, 9.8, 'Pura Mangkunegaran', 0.55);
   addSignBoard(scene, 'PURA MANGKUNEGARAN', 'Jl. Ronggowarsito · Keprabon', -48, 4.6, -4.8, 5.8, 1.35, '#193b2d', '#f4d35e', 0);
   registerFootprint(-48, -14, 14, 14);
 
@@ -298,7 +315,7 @@ export function buildSoloWorld(scene: THREE.Scene, assets: AssetLoader): SoloWor
   const sriwedari = assets.spawnProp('pendopo_solo');
   sriwedari.position.set(SOLO_LANDMARKS.tamanSriwedari.x, 0, SOLO_LANDMARKS.tamanSriwedari.z);
   scene.add(sriwedari);
-  addBoxCollider(-64, 48, 13.6, 13.6, 8.6, 'Museum Radya Pustaka & Taman Sriwedari');
+  addModelCollider(sriwedari, 8.6, 'Museum Radya Pustaka & Taman Sriwedari', 0.55);
   addSignBoard(scene, 'TAMAN SRIWEDARI', 'Museum Radya Pustaka No. 275', -64, 4.3, 40.6, 5.8, 1.35, '#2b2416', '#f4d35e', Math.PI);
   registerFootprint(-64, 48, 14, 14);
 
@@ -311,7 +328,7 @@ export function buildSoloWorld(scene: THREE.Scene, assets: AssetLoader): SoloWor
   keraton.position.set(SOLO_LANDMARKS.keratonSurakarta.x, 0, SOLO_LANDMARKS.keratonSurakarta.z);
   keraton.scale.set(1.25, 1.25, 1.25);
   scene.add(keraton);
-  addBoxCollider(18, 112, 32, 18, 18, 'Keraton Kasunanan Surakarta');
+  addModelCollider(keraton, 18, 'Keraton Kasunanan Surakarta', 0.45);
   addSignBoard(scene, 'KERATON SURAKARTA HADININGRAT', 'Kori Kamandungan & Alun-Alun Utara', 18, 6.2, 101.2, 7.6, 1.5, '#1b4f85', '#ffffff', Math.PI);
   registerFootprint(18, 112, 22, 14);
 
@@ -338,7 +355,7 @@ export function buildSoloWorld(scene: THREE.Scene, assets: AssetLoader): SoloWor
   klewer.scale.set(1.05, 0.92, 0.95);
   klewer.rotation.y = Math.PI;
   scene.add(klewer);
-  addBoxCollider(-8, 92, 16, 10.5, 8.6, 'Pasar Klewer Solo');
+  addModelCollider(klewer, 8.6, 'Pasar Klewer Solo', 0.35);
   addSignBoard(scene, 'PASAR KLEWER', 'Sentra Batik Terbesar Solo', -8, 5.2, 86.4, 5.2, 1.25, '#5e1924', '#f4d35e', Math.PI);
   registerFootprint(-8, 92, 13, 10);
 
@@ -347,7 +364,7 @@ export function buildSoloWorld(scene: THREE.Scene, assets: AssetLoader): SoloWor
   masjidAgung.position.set(-6, 0, 62);
   masjidAgung.rotation.y = Math.PI / 2;
   scene.add(masjidAgung);
-  addBoxCollider(-6, 62, 13.5, 13.5, 8.6, 'Masjid Agung Surakarta');
+  addModelCollider(masjidAgung, 8.6, 'Masjid Agung Surakarta', 0.55);
   addSignBoard(scene, 'MASJID AGUNG SURAKARTA', 'Kauman · Alun-Alun Utara', 1.2, 4.1, 62, 4.8, 1.15, '#194a31', '#f4d35e', Math.PI / 2);
   registerFootprint(-6, 62, 11, 11);
 
@@ -359,7 +376,7 @@ export function buildSoloWorld(scene: THREE.Scene, assets: AssetLoader): SoloWor
   stasiun.position.set(18, 0, -116);
   stasiun.scale.set(1.5, 1.05, 1.0);
   scene.add(stasiun);
-  addBoxCollider(18, -116, 23, 11, 9.5, 'Stasiun Solo Balapan');
+  addModelCollider(stasiun, 9.5, 'Stasiun Solo Balapan', 0.35);
   addSignBoard(scene, 'STASIUN SOLO BALAPAN', 'KAI · KRL Jogja–Solo · Bandara BIAS', 18, 5.8, -110.2, 7.2, 1.45, '#1a3966', '#f4d35e', 0);
   registerFootprint(18, -116, 18, 11);
 
@@ -367,7 +384,7 @@ export function buildSoloWorld(scene: THREE.Scene, assets: AssetLoader): SoloWor
   zayed.position.set(SOLO_LANDMARKS.masjidZayed.x, 0, SOLO_LANDMARKS.masjidZayed.z);
   zayed.scale.set(1.1, 1.1, 1.1);
   scene.add(zayed);
-  addBoxCollider(62, -114, 24, 22, 19, 'Masjid Raya Sheikh Zayed Solo');
+  addModelCollider(zayed, 19, 'Masjid Raya Sheikh Zayed Solo', 0.45);
   addSignBoard(scene, 'MASJID RAYA SHEIKH ZAYED', 'Jl. A. Yani · Gilingan, Solo', 62, 4.4, -101.8, 6.4, 1.35, '#194a31', '#f4d35e', 0);
   registerFootprint(62, -114, 18, 17);
 
@@ -379,7 +396,7 @@ export function buildSoloWorld(scene: THREE.Scene, assets: AssetLoader): SoloWor
   dapurMbg.position.set(mbgPos.x, 0, mbgPos.z);
   dapurMbg.rotation.y = Math.PI;
   scene.add(dapurMbg);
-  addBoxCollider(mbgPos.x, mbgPos.z, 15.6, 11.4, 6.2, 'Dapur SPPG MBG Penumping');
+  addModelCollider(dapurMbg, 6.2, 'Dapur SPPG MBG Penumping', 0.15);
   addSignBoard(scene, 'DAPUR SPPG MBG SOLO', 'Makan Bergizi Gratis · Penumping', mbgPos.x, 5.2, mbgPos.z - 6.0, 5.8, 1.3, '#174878', '#ffd470', Math.PI);
   registerFootprint(mbgPos.x, mbgPos.z, 14, 12);
   interactables.push({
@@ -397,7 +414,7 @@ export function buildSoloWorld(scene: THREE.Scene, assets: AssetLoader): SoloWor
   koperasi.position.set(kopPos.x, 0, kopPos.z);
   koperasi.rotation.y = -Math.PI / 2;
   scene.add(koperasi);
-  addBoxCollider(kopPos.x, kopPos.z, 12.6, 18.2, 7.2, 'Gedung Koperasi Merah Putih');
+  addModelCollider(koperasi, 7.2, 'Gedung Koperasi Merah Putih', 0.15);
   addSignBoard(scene, 'KOPERASI MERAH PUTIH', 'Proyek KDKMP Kota Surakarta', kopPos.x - 6.4, 5.1, kopPos.z, 6.2, 1.35, '#9e1919', '#ffffff', -Math.PI / 2);
   registerFootprint(kopPos.x, kopPos.z, 12, 14);
   interactables.push({
@@ -415,7 +432,7 @@ export function buildSoloWorld(scene: THREE.Scene, assets: AssetLoader): SoloWor
   puskesmas.position.set(pkmPos.x, 0, pkmPos.z);
   puskesmas.rotation.y = Math.PI / 2;
   scene.add(puskesmas);
-  addBoxCollider(pkmPos.x, pkmPos.z, 10.6, 14.2, 6.4, 'Puskesmas Penumping Solo');
+  addModelCollider(puskesmas, 6.4, 'Puskesmas Penumping Solo', 0.15);
   addSignBoard(scene, 'PUSKESMAS PENUMPING', 'Layanan Kesehatan Rakyat Laweyan', pkmPos.x + 5.6, 4.9, pkmPos.z, 5.6, 1.25, '#176644', '#ffffff', Math.PI / 2);
   registerFootprint(pkmPos.x, pkmPos.z, 11, 12);
   interactables.push({
@@ -680,132 +697,251 @@ function addKaliPepeRiver(scene: THREE.Scene, colliders: ColliderBox[]): THREE.C
     });
   }
 
-  // 4 Jembatan Aspal & Trotoar Penyeberangan Kali Pepe
-  const deckMat = new THREE.MeshStandardMaterial({ color: 0x383b42, roughness: 0.85 });
+  // 4 Jembatan Aspal & Trotoar Penyeberangan Kali Pepe (rata mulus dengan elevasi jalan y=0.028)
+  const deckMat = new THREE.MeshStandardMaterial({ color: 0x2e3138, roughness: 0.86 });
   const sideMat = new THREE.MeshStandardMaterial({ color: 0xd8cfc0, roughness: 0.78 });
   for (const bx of SOLO_BRIDGES_X) {
-    const bw = bx === 18 ? 14.5 : 12.0;
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(bw, 0.26, KALI_PEPE_HALF_W * 2 + 1.8), deckMat);
-    deck.position.set(bx, -0.02, KALI_PEPE_Z);
+    const bw = bx === 18 ? 14.2 : 11.8;
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(bw, 0.24, KALI_PEPE_HALF_W * 2 + 2.0), deckMat);
+    deck.position.set(bx, -0.092, KALI_PEPE_Z);
     deck.receiveShadow = true;
     scene.add(deck);
     for (const sx of [bx - bw * 0.5 - 0.3, bx + bw * 0.5 + 0.3]) {
-      const parapet = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.85, KALI_PEPE_HALF_W * 2 + 1.8), sideMat);
+      const parapet = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.85, KALI_PEPE_HALF_W * 2 + 2.0), sideMat);
       parapet.position.set(sx, 0.42, KALI_PEPE_Z);
       parapet.castShadow = true;
       scene.add(parapet);
-      colliders.push({ minX: sx - 0.3, maxX: sx + 0.3, minZ: KALI_PEPE_Z - 5.4, maxZ: KALI_PEPE_Z + 5.4, height: 0.95, label: 'Pagar Jembatan Kali Pepe' });
+      colliders.push({ minX: sx - 0.3, maxX: sx + 0.3, minZ: KALI_PEPE_Z - 5.6, maxZ: KALI_PEPE_Z + 5.6, height: 0.95, label: 'Pagar Jembatan Kali Pepe' });
     }
   }
 
   return riverPair.map;
 }
 
+function createIntersectionAsphaltTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#2d3036';
+  ctx.fillRect(0, 0, 256, 256);
+
+  // Variasi tambalan & tekstur agregat aspal simpang tanpa garis kuning tengah
+  let seed = 7331;
+  const rand = (): number => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+  for (let i = 0; i < 6; i++) {
+    ctx.fillStyle = rand() > 0.5 ? 'rgba(20, 22, 26, 0.32)' : 'rgba(58, 62, 70, 0.25)';
+    ctx.fillRect(rand() * 190, rand() * 190, 28 + rand() * 52, 22 + rand() * 48);
+  }
+  for (let i = 0; i < 1600; i++) {
+    const shade = 34 + Math.floor(rand() * 24);
+    ctx.fillStyle = `rgb(${shade}, ${shade + 2}, ${shade + 5})`;
+    ctx.fillRect(rand() * 255, rand() * 255, 2, 2);
+  }
+  ctx.strokeStyle = 'rgba(18, 20, 24, 0.45)';
+  ctx.lineWidth = 1.4;
+  for (let c = 0; c < 4; c++) {
+    ctx.beginPath();
+    let cx = rand() * 256;
+    let cy = rand() * 256;
+    ctx.moveTo(cx, cy);
+    for (let s = 0; s < 5; s++) {
+      cx += (rand() - 0.5) * 44;
+      cy += (rand() - 0.5) * 44;
+      ctx.lineTo(cx, cy);
+    }
+    ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2, 2);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 function addSoloRoadNetwork(scene: THREE.Scene): void {
-  const nsTex = createAsphaltTextures(1, 24);
-  const nsMat = new THREE.MeshStandardMaterial({
-    map: nsTex.map,
-    bumpMap: nsTex.bumpMap,
+  const baseAsphalt = createAsphaltTextures(1, 1);
+  const roadMat = new THREE.MeshStandardMaterial({
+    map: baseAsphalt.map,
+    bumpMap: baseAsphalt.bumpMap,
     bumpScale: 0.025,
-    roughnessMap: nsTex.roughnessMap,
+    roughnessMap: baseAsphalt.roughnessMap,
     roughness: 1.0,
     envMapIntensity: 1.15,
   });
 
-  const ewTex = createAsphaltTextures(1, 26);
-  const ewMat = new THREE.MeshStandardMaterial({
-    map: ewTex.map,
-    bumpMap: ewTex.bumpMap,
-    bumpScale: 0.025,
-    roughnessMap: ewTex.roughnessMap,
-    roughness: 1.0,
-    envMapIntensity: 1.15,
+  const plainAsphaltTex = createIntersectionAsphaltTexture();
+  const intersectionMat = new THREE.MeshStandardMaterial({
+    map: plainAsphaltTex,
+    roughness: 0.9,
+    envMapIntensity: 1.12,
   });
 
+  // 1. Segmen jalan lurus (berhenti persis di batas setiap perempatan & Bundaran Gladag -> nol tabrakan aspal)
   for (const r of SOLO_ROADS) {
-    const len = r.max - r.min;
-    const mid = (r.min + r.max) * 0.5;
-    if (r.axis === 'z') {
-      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(r.width, len), nsMat);
+    const segments = getRoadSegments(r);
+    for (const seg of segments) {
+      const len = seg.end - seg.start;
+      const mid = (seg.start + seg.end) * 0.5;
+      const geo = new THREE.PlaneGeometry(r.width, len);
+      const uv = geo.getAttribute('uv') as THREE.BufferAttribute;
+      const repeatV = Math.max(0.5, len / 7.5);
+      for (let i = 0; i < uv.count; i++) {
+        uv.setY(i, uv.getY(i) * repeatV);
+      }
+      uv.needsUpdate = true;
+
+      const mesh = new THREE.Mesh(geo, roadMat);
       mesh.rotation.x = -Math.PI / 2;
-      mesh.position.set(r.coord, 0.02, mid);
-      mesh.receiveShadow = true;
-      scene.add(mesh);
-    } else {
-      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(r.width, len), ewMat);
-      mesh.rotation.x = -Math.PI / 2;
-      mesh.rotation.z = Math.PI / 2;
-      mesh.position.set(mid, 0.03, r.coord);
+      if (r.axis === 'z') {
+        mesh.position.set(r.coord, 0.028, mid);
+      } else {
+        mesh.rotation.z = Math.PI / 2;
+        mesh.position.set(mid, 0.028, r.coord);
+      }
       mesh.receiveShadow = true;
       scene.add(mesh);
     }
   }
 
-  // Bundaran Gladag Asphalt Ring
+  // 2. Persimpangan rata aspal mulus + sudut trotoar/kanstin membulat
+  const curbCornerMat = new THREE.MeshStandardMaterial({ color: 0xb9b2a5, roughness: 0.88 });
+  const roadLaneMarkMat = new THREE.MeshBasicMaterial({ color: 0xe6e0d2 });
+  for (const j of SOLO_JUNCTIONS) {
+    if (j.isRoundabout) continue;
+    const pad = new THREE.Mesh(
+      new THREE.PlaneGeometry(j.nsWidth + 0.16, j.ewWidth + 0.16),
+      intersectionMat,
+    );
+    pad.rotation.x = -Math.PI / 2;
+    pad.position.set(j.x, 0.030, j.z);
+    pad.receiveShadow = true;
+    scene.add(pad);
+
+    // 4 sudut kanstin tumpul di tiap pojok simpang
+    const hx = j.nsWidth * 0.5 + 0.55;
+    const hz = j.ewWidth * 0.5 + 0.55;
+    for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      const curb = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.68, 0.1, 8), curbCornerMat);
+      curb.position.set(j.x + sx * hx, 0.05, j.z + sz * hz);
+      curb.receiveShadow = true;
+      scene.add(curb);
+    }
+  }
+
+  // 3. Bundaran Gladag: cincin aspal mulus + marka bundaran + pulau batu Monumen Slamet Riyadi
   const gladagRing = new THREE.Mesh(
-    new THREE.CircleGeometry(12.2, 28),
-    new THREE.MeshStandardMaterial({ color: 0x31343a, roughness: 0.88 }),
+    new THREE.RingGeometry(GLADAG_CENTER.innerR - 0.1, GLADAG_CENTER.outerR + 0.15, 36),
+    intersectionMat,
   );
   gladagRing.rotation.x = -Math.PI / 2;
-  gladagRing.position.set(18, 0.035, 26);
+  gladagRing.position.set(GLADAG_CENTER.x, 0.031, GLADAG_CENTER.z);
   gladagRing.receiveShadow = true;
   scene.add(gladagRing);
+
+  const gladagLane = new THREE.Mesh(new THREE.RingGeometry(8.1, 8.28, 36), roadLaneMarkMat);
+  gladagLane.rotation.x = -Math.PI / 2;
+  gladagLane.position.set(GLADAG_CENTER.x, 0.033, GLADAG_CENTER.z);
+  scene.add(gladagLane);
+
+  const gladagIsland = new THREE.Mesh(
+    new THREE.CylinderGeometry(GLADAG_CENTER.innerR, GLADAG_CENTER.innerR + 0.2, 0.22, 24),
+    curbCornerMat,
+  );
+  gladagIsland.position.set(GLADAG_CENTER.x, 0.11, GLADAG_CENTER.z);
+  gladagIsland.receiveShadow = true;
+  scene.add(gladagIsland);
 }
 
 function addBataraKresnaAndCitywalk(scene: THREE.Scene, colliders: ColliderBox[]): void {
-  // Rel Batara Kresna di tepi selatan Jl. Slamet Riyadi (z = 32.8)
+  // Rel Batara Kresna di tepi selatan Jl. Slamet Riyadi (z = 32.8): rata aspal saat melintasi jalan N-S!
   const railMat = new THREE.MeshStandardMaterial({ color: 0x7a8088, metalness: 0.85, roughness: 0.34 });
   for (const rz of [32.3, 33.3]) {
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(276, 0.1, 0.08), railMat);
-    rail.position.set(-3, 0.06, rz);
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(276, 0.045, 0.08), railMat);
+    rail.position.set(-3, 0.038, rz);
     scene.add(rail);
   }
-  const sleeperGeo = new THREE.BoxGeometry(0.24, 0.06, 1.55);
+
+  const nsCrossings = SOLO_ROADS.filter((r) => r.axis === 'z');
   const sleeperMat = new THREE.MeshStandardMaterial({ color: 0x4f3a27, roughness: 0.92 });
-  const count = 230;
-  const sleepers = new THREE.InstancedMesh(sleeperGeo, sleeperMat, count);
-  const dummy = new THREE.Object3D();
-  for (let i = 0; i < count; i++) {
-    dummy.position.set(-140 + i * 1.2, 0.03, 32.8);
-    dummy.updateMatrix();
-    sleepers.setMatrixAt(i, dummy.matrix);
+  const sleeperGeo = new THREE.BoxGeometry(0.24, 0.04, 1.55);
+  const sleeperXs: number[] = [];
+  for (let x = -140; x <= 134; x += 1.2) {
+    const inRoad = nsCrossings.some((r) => {
+      const half = r.id === 'sudirman' ? GLADAG_CENTER.outerR : r.width * 0.5 + 0.5;
+      return Math.abs(x - r.coord) < half;
+    });
+    if (!inRoad) sleeperXs.push(x);
   }
+  const sleepers = new THREE.InstancedMesh(sleeperGeo, sleeperMat, sleeperXs.length);
+  const dummy = new THREE.Object3D();
+  sleeperXs.forEach((sx, idx) => {
+    dummy.position.set(sx, 0.02, 32.8);
+    dummy.updateMatrix();
+    sleepers.setMatrixAt(idx, dummy.matrix);
+  });
   scene.add(sleepers);
 
-  // Solo Citywalk Pedestrian Path (4.2m lebar terakota-krem khas Slamet Riyadi z = 34.4 .. 38.6)
+  // Pelat perlintasan sebidang rata aspal di perempatan rel
+  const crossingPadMat = new THREE.MeshStandardMaterial({ color: 0x3b3f47, roughness: 0.88 });
+  for (const r of nsCrossings) {
+    if (r.id === 'sudirman') continue;
+    const pad = new THREE.Mesh(new THREE.BoxGeometry(r.width + 0.1, 0.034, 2.0), crossingPadMat);
+    pad.position.set(r.coord, 0.02, 32.8);
+    pad.receiveShadow = true;
+    scene.add(pad);
+  }
+
+  // Trotoar tersegmen bersih (Solo Citywalk + Trotoar Utara + Trotoar Jl. Jend. Sudirman)
   const walkTex = createSidewalkTextures();
-  walkTex.map.repeat.set(64, 2);
-  walkTex.bumpMap.repeat.set(64, 2);
-  const citywalk = new THREE.Mesh(
-    new THREE.BoxGeometry(274, 0.12, 4.2),
-    new THREE.MeshStandardMaterial({
-      map: walkTex.map,
-      bumpMap: walkTex.bumpMap,
-      bumpScale: 0.024,
-      roughnessMap: walkTex.roughnessMap,
-      roughness: 0.96,
-    }),
-  );
-  citywalk.position.set(-3, 0.06, 36.4);
-  citywalk.receiveShadow = true;
-  scene.add(citywalk);
+  const walkMat = new THREE.MeshStandardMaterial({
+    map: walkTex.map,
+    bumpMap: walkTex.bumpMap,
+    bumpScale: 0.022,
+    roughnessMap: walkTex.roughnessMap,
+    roughness: 0.94,
+  });
+  const curbMat = new THREE.MeshStandardMaterial({ color: 0xbcb5a8, roughness: 0.88 });
 
-  // Trotoar utara Jl. Slamet Riyadi & Jl. Jend. Sudirman tengah
-  const northWalk = new THREE.Mesh(
-    new THREE.BoxGeometry(274, 0.1, 3.0),
-    new THREE.MeshStandardMaterial({ map: walkTex.map, roughness: 0.92 }),
-  );
-  northWalk.position.set(-3, 0.05, 18.2);
-  northWalk.receiveShadow = true;
-  scene.add(northWalk);
+  for (const seg of SOLO_SIDEWALK_SEGMENTS) {
+    const bw = seg.axis === 'x' ? seg.length : seg.width;
+    const bd = seg.axis === 'x' ? seg.width : seg.length;
 
-  // Kanstin / pembatas pendek Citywalk di beberapa segmen (bisa dilompati!)
+    const curbBase = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.14, 0.09, bd + 0.14), curbMat);
+    curbBase.position.set(seg.x, 0.045, seg.z);
+    curbBase.receiveShadow = true;
+    scene.add(curbBase);
+
+    const tileGeo = new THREE.BoxGeometry(bw, 0.1, bd);
+    const uv = tileGeo.getAttribute('uv') as THREE.BufferAttribute;
+    const norm = tileGeo.getAttribute('normal') as THREE.BufferAttribute;
+    const pos = tileGeo.getAttribute('position') as THREE.BufferAttribute;
+    for (let i = 0; i < uv.count; i++) {
+      if (Math.abs(norm.getY(i)) > 0.5) {
+        uv.setXY(i, (pos.getX(i) + bw * 0.5) / 2.2, (pos.getZ(i) + bd * 0.5) / 2.2);
+      }
+    }
+    uv.needsUpdate = true;
+
+    const slab = new THREE.Mesh(tileGeo, walkMat);
+    slab.position.set(seg.x, 0.055, seg.z);
+    slab.receiveShadow = true;
+    scene.add(slab);
+  }
+
+  // Patok pendek pembatas Citywalk di dalam segmen valid saja
   const bollardMat = new THREE.MeshStandardMaterial({ color: 0x26292e, metalness: 0.55, roughness: 0.45 });
   const bolGeo = new THREE.CylinderGeometry(0.12, 0.14, 0.72, 8);
   const bxList: number[] = [];
   for (let bx = -128; bx <= 122; bx += 14) {
-    if (Math.abs(bx - -92) < 9 || Math.abs(bx - -34) < 9 || Math.abs(bx - 18) < 15 || Math.abs(bx - 92) < 9) continue;
-    bxList.push(bx);
+    const inSeg = SOLO_SIDEWALK_SEGMENTS.some(
+      (s) => s.id.startsWith('citywalk_') && bx > s.x - s.length * 0.5 + 1.5 && bx < s.x + s.length * 0.5 - 1.5,
+    );
+    if (inSeg) bxList.push(bx);
   }
   const bolInst = new THREE.InstancedMesh(bolGeo, bollardMat, bxList.length);
   bxList.forEach((bx, idx) => {
@@ -868,10 +1004,10 @@ function buildStadionManahanFacade(
   scene.add(turf);
 
   colliders.push({
-    minX: x - 18,
-    maxX: x + 18,
-    minZ: z - 18,
-    maxZ: z + 18,
+    minX: x - 21.3,
+    maxX: x + 21.3,
+    minZ: z - 21.3,
+    maxZ: z + 21.3,
     height: 7.5,
     label: 'Stadion Manahan Surakarta',
   });
@@ -921,11 +1057,12 @@ function addSoloKampungHouses(
     house.traverse((obj) => { obj.matrixAutoUpdate = false; });
     scene.add(house);
 
+    const hBox = new THREE.Box3().setFromObject(house);
     colliders.push({
-      minX: hx - 3.9,
-      maxX: hx + 3.9,
-      minZ: hz - 3.8,
-      maxZ: hz + 3.8,
+      minX: hBox.min.x + 0.35,
+      maxX: hBox.max.x - 0.35,
+      minZ: hBox.min.z + 0.35,
+      maxZ: hBox.max.z - 0.35,
       height: 5.3,
       label: 'Rumah Warga Solo',
     });
@@ -956,12 +1093,14 @@ function buildSoloRuko(
   ruko.position.set(x, 0, z);
   ruko.rotation.y = rotY;
   ruko.scale.set(d / 11.2, h / 8.8, w / 9.6);
+  ruko.updateMatrixWorld(true);
   scene.add(ruko);
 
   const fwdX = Math.sin(rotY);
   const fwdZ = Math.cos(rotY);
-  const halfExtentX = Math.abs(Math.cos(rotY)) > 0.7 ? d * 0.5 : w * 0.5;
-  const halfExtentZ = Math.abs(Math.cos(rotY)) > 0.7 ? w * 0.5 : d * 0.5;
+  const rBox = new THREE.Box3().setFromObject(ruko);
+  const halfExtentX = (rBox.max.x - rBox.min.x) * 0.5;
+  const halfExtentZ = (rBox.max.z - rBox.min.z) * 0.5;
 
   addSignBoard(
     scene,
@@ -978,10 +1117,10 @@ function buildSoloRuko(
   );
 
   colliders.push({
-    minX: x - halfExtentX,
-    maxX: x + halfExtentX,
-    minZ: z - halfExtentZ,
-    maxZ: z + halfExtentZ,
+    minX: rBox.min.x + 0.15,
+    maxX: rBox.max.x - 0.15,
+    minZ: rBox.min.z + 0.15,
+    maxZ: rBox.max.z - 0.15,
     height: h,
     label: signTitle,
   });
@@ -1117,6 +1256,15 @@ function addSoloStreetLampsAndTrees(
     dummy.rotation.set(0, rotY, 0);
     dummy.updateMatrix();
     bulbsInst.setMatrixAt(idx, dummy.matrix);
+
+    colliders.push({
+      minX: p.x - 0.16,
+      maxX: p.x + 0.16,
+      minZ: p.z - 0.16,
+      maxZ: p.z + 0.16,
+      height: 6.2,
+      label: 'Tiang PJU PLN',
+    });
   });
   scene.add(polesInst, armsInst, bulbsInst);
   addSoloPowerCables(scene, lampPts, poleMat);
@@ -1397,21 +1545,23 @@ function addSoloZebraCrossings(scene: THREE.Scene): void {
 
   // [x, z, widthAcrossRoad, depth, rotY]
   const crossings: Array<[number, number, number, number, number]> = [
-    [18, 12.2, 13.4, 2.7, 0], // Utara Bundaran Gladag (Jl. Sudirman depan Start)
-    [5.2, 26, 11.8, 2.6, Math.PI / 2], // Barat Bundaran Gladag (Jl. Slamet Riyadi)
-    [30.8, 26, 11.8, 2.6, Math.PI / 2], // Timur Bundaran Gladag
-    [18, -5.8, 13.4, 2.7, 0], // Selatan simpang Balai Kota
-    [8.2, -12, 9.6, 2.5, Math.PI / 2], // Mayor Kusmanto sebelah Balai Kota
-    [18, -44.2, 13.4, 2.7, 0], // Simpang Pasar Gede
-    [-12.5, 26, 11.8, 2.6, Math.PI / 2], // Barat Gapura Makutha
-    [-34, 18.0, 10.0, 2.5, 0], // Jl. Diponegoro utara Slamet Riyadi
+    [18, 11.4, 13.4, 2.5, 0], // Utara Bundaran Gladag (Jl. Sudirman depan Start)
+    [18, 40.6, 13.4, 2.5, 0], // Selatan Bundaran Gladag
+    [3.4, 26, 11.8, 2.5, Math.PI / 2], // Barat Bundaran Gladag (Jl. Slamet Riyadi)
+    [32.6, 26, 11.8, 2.5, Math.PI / 2], // Timur Bundaran Gladag
+    [18, -5.6, 13.4, 2.5, 0], // Selatan simpang Balai Kota
+    [9.4, -12, 9.4, 2.4, Math.PI / 2], // Mayor Kusmanto sebelah Balai Kota
+    [18, -44.2, 13.4, 2.5, 0], // Simpang Pasar Gede
+    [-12.5, 26, 11.8, 2.5, Math.PI / 2], // Barat Gapura Makutha
+    [-34, 17.6, 10.0, 2.4, 0], // Jl. Diponegoro utara Slamet Riyadi
+    [-34, 38.6, 10.0, 2.4, 0], // Koridor Gatsu selatan rel Slamet Riyadi
   ];
 
   for (const [x, z, w, d, rotY] of crossings) {
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, d), zebraMat);
     mesh.rotation.x = -Math.PI / 2;
     mesh.rotation.z = rotY;
-    mesh.position.set(x, 0.042, z);
+    mesh.position.set(x, 0.036, z);
     mesh.receiveShadow = true;
     mesh.castShadow = false;
     scene.add(mesh);

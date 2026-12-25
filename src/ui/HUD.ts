@@ -172,6 +172,7 @@ export class GameHUD {
   private toastRegion = document.getElementById('toast-region')!;
   private toolbarEl = document.querySelector('.toolbar-actions') as HTMLElement | null;
   private timeBtn = document.getElementById('btn-time') as HTMLButtonElement;
+  private cameraBtn = document.getElementById('btn-camera') as HTMLButtonElement | null;
   private touchToggleBtn = document.getElementById('btn-touch-toggle') as HTMLButtonElement;
   private fullscreenBtn = document.getElementById('btn-fullscreen') as HTMLButtonElement;
   private liveStatusEl = document.getElementById('hud-live-status');
@@ -201,6 +202,7 @@ export class GameHUD {
     onResetGame: () => void;
     onToggleMute: () => boolean;
     onCycleTimeOfDay: () => void;
+    onCycleCameraZoom: () => void;
     onModalChange: (open: boolean) => void;
     hasSave: boolean;
   }) {
@@ -234,6 +236,7 @@ export class GameHUD {
     }
 
     this.timeBtn.addEventListener('click', () => handlers.onCycleTimeOfDay());
+    this.cameraBtn?.addEventListener('click', () => handlers.onCycleCameraZoom());
     this.touchToggleBtn.addEventListener('click', () => this.setTouchMode(!this.touchMode));
     this.fullscreenBtn.addEventListener('click', () => void this.toggleFullscreenLandscape());
 
@@ -308,6 +311,17 @@ export class GameHUD {
     this.timeBtn.textContent = shortLabel;
     this.timeBtn.setAttribute('aria-label', `Ubah waktu suasana (Saat ini: ${fullLabel})`);
     this.announceStatus(`Suasana diubah ke ${fullLabel}.`);
+  }
+
+  public setCameraLabel(label: string): void {
+    if (!this.cameraBtn) return;
+    const valEl = this.cameraBtn.querySelector('#cam-label');
+    if (valEl) {
+      valEl.textContent = label;
+    } else {
+      this.cameraBtn.textContent = `Kam: ${label}`;
+    }
+    this.cameraBtn.setAttribute('aria-label', `Jarak kamera (Saat ini: ${label})`);
   }
 
   private announceStatus(text: string): void {

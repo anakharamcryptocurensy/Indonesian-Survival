@@ -135,6 +135,116 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
 
 export const WEAPON_ORDER: WeaponId[] = ['fists', 'pentungan', 'bambu_runcing', 'linggis', 'ketapel'];
 
+export interface RoadJunction {
+  x: number;
+  z: number;
+  ewId: string;
+  nsId: string;
+  ewWidth: number;
+  nsWidth: number;
+  isRoundabout: boolean;
+}
+
+export interface SidewalkSegment {
+  id: string;
+  axis: 'x' | 'z';
+  x: number;
+  z: number;
+  length: number;
+  width: number;
+}
+
+export const GLADAG_CENTER = { x: 18, z: 26, outerR: 13.0, innerR: 3.4 } as const;
+
+export const SOLO_JUNCTIONS: RoadJunction[] = (() => {
+  const ewRoads = SOLO_ROADS.filter((r) => r.axis === 'x');
+  const nsRoads = SOLO_ROADS.filter((r) => r.axis === 'z');
+  const list: RoadJunction[] = [];
+  for (const ew of ewRoads) {
+    for (const ns of nsRoads) {
+      if (ns.coord >= ew.min && ns.coord <= ew.max && ew.coord >= ns.min && ew.coord <= ns.max) {
+        list.push({
+          x: ns.coord,
+          z: ew.coord,
+          ewId: ew.id,
+          nsId: ns.id,
+          ewWidth: ew.width,
+          nsWidth: ns.width,
+          isRoundabout: ns.coord === GLADAG_CENTER.x && ew.coord === GLADAG_CENTER.z,
+        });
+      }
+    }
+  }
+  return list;
+})();
+
+export function getRoadSegments(road: SoloRoadDef): Array<{ start: number; end: number }> {
+  const cuts: Array<[number, number]> = [];
+  const crossRoads = SOLO_ROADS.filter((r) => r.axis !== road.axis);
+  for (const c of crossRoads) {
+    if (c.coord >= road.min && c.coord <= road.max && road.coord >= c.min && road.coord <= c.max) {
+      const isGladag =
+        (road.id === 'slamet_riyadi' && c.id === 'sudirman') ||
+        (road.id === 'sudirman' && c.id === 'slamet_riyadi');
+      const halfSpan = isGladag ? GLADAG_CENTER.outerR : c.width * 0.5;
+      cuts.push([c.coord - halfSpan, c.coord + halfSpan]);
+    }
+  }
+  if (road.axis === 'z') {
+    cuts.push([KALI_PEPE_Z - (KALI_PEPE_HALF_W + 0.9), KALI_PEPE_Z + (KALI_PEPE_HALF_W + 0.9)]);
+  }
+  cuts.sort((a, b) => a[0] - b[0]);
+
+  const segments: Array<{ start: number; end: number }> = [];
+  let cursor = road.min;
+  for (const [c0, c1] of cuts) {
+    if (c0 > cursor + 0.5) {
+      segments.push({ start: cursor, end: c0 });
+    }
+    cursor = Math.max(cursor, c1);
+  }
+  if (road.max > cursor + 0.5) {
+    segments.push({ start: cursor, end: road.max });
+  }
+  return segments;
+}
+
+export const SOLO_SIDEWALK_SEGMENTS: SidewalkSegment[] = (() => {
+  const list: SidewalkSegment[] = [];
+  const slametSplits: Array<[number, number, string]> = [
+    [-140, -98.4, 'barat_manahan'],
+    [-85.6, -40.0, 'laweyan_sriwedari'],
+    [-28.0, 4.4, 'ngarsopuro_kauman'],
+    [31.6, 85.6, 'gladag_pasarkliwon'],
+    [98.4, 134.0, 'sudiroprajan_timur'],
+  ];
+  for (const [x0, x1, tag] of slametSplits) {
+    const len = x1 - x0;
+    const cx = (x0 + x1) * 0.5;
+    list.push({ id: `citywalk_${tag}`, axis: 'x', x: cx, z: 36.4, length: len, width: 4.2 });
+    list.push({ id: `northwalk_${tag}`, axis: 'x', x: cx, z: 18.0, length: len, width: 3.0 });
+  }
+
+  // Trotoar Barat & Timur Jl. Jend. Sudirman (terpotong bersih di persimpangan & Kali Pepe)
+  const sudirmanSplits: Array<[number, number, string]> = [
+    [-108, -102.0, 'balapan_utara'],
+    [-90.0, -58.4, 'balapan_urip'],
+    [-45.6, -39.6, 'pasar_kali_utara'],
+    [-28.4, -17.4, 'kalipepe_balaikota'],
+    [-6.6, 12.6, 'balaikota_gladag'],
+    [39.4, 72.0, 'alun_utara'],
+    [84.0, 100.0, 'alun_keraton'],
+  ];
+  for (const [z0, z1, tag] of sudirmanSplits) {
+    const len = z1 - z0;
+    const cz = (z0 + z1) * 0.5;
+    list.push({ id: `sudirman_w_${tag}`, axis: 'z', x: 9.8, z: cz, length: len, width: 2.0 });
+    list.push({ id: `sudirman_e_${tag}`, axis: 'z', x: 26.2, z: cz, length: len, width: 2.0 });
+  }
+
+  return list;
+})();
+
 export function isPointOnRoadOrCanal(x: number, z: number, margin = 2.0): boolean {
   if (Math.abs(z - KALI_PEPE_Z) <= KALI_PEPE_HALF_W + margin) return true;
   if (Math.abs(x - 18) < 12 + margin && Math.abs(z - 26) < 12 + margin) return true; // Bundaran Gladag

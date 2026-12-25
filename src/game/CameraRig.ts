@@ -1,11 +1,21 @@
 import * as THREE from 'three';
 import type { ColliderBox, VehicleKind } from './types.ts';
 
+export type CameraZoomPresetLabel = 'Dekat' | 'Sedang' | 'Jauh';
+
+const ZOOM_PRESETS: Array<{ label: CameraZoomPresetLabel; scale: number }> = [
+  { label: 'Dekat', scale: 0.88 },
+  { label: 'Sedang', scale: 1.15 },
+  { label: 'Jauh', scale: 1.46 },
+];
+
 export class CameraRig {
   public yaw = 0; // 0 means camera sits at +Z looking toward -Z (North)
-  public pitch = 0.34;
+  public pitch = 0.28;
+  public zoomScale = ZOOM_PRESETS[0].scale;
+  private presetIdx = 0;
   private focusPos = new THREE.Vector3();
-  private currentCamPos = new THREE.Vector3(18, 6, 20);
+  private currentCamPos = new THREE.Vector3(18, 5, 18);
   private trauma = 0;
   private shakeTime = 0;
   private reducedMotion = false;
@@ -24,12 +34,24 @@ export class CameraRig {
 
   public applyOrbitDelta(dYaw: number, dPitch: number): void {
     this.yaw -= dYaw;
-    this.pitch = THREE.MathUtils.clamp(this.pitch + dPitch, 0.12, 1.08);
+    this.pitch = THREE.MathUtils.clamp(this.pitch + dPitch, 0.08, 1.04);
+  }
+
+  public applyZoomDelta(dZoom: number): void {
+    if (Math.abs(dZoom) < 1e-4) return;
+    this.zoomScale = THREE.MathUtils.clamp(this.zoomScale + dZoom, 0.64, 1.56);
+  }
+
+  public cycleZoomPreset(): CameraZoomPresetLabel {
+    this.presetIdx = (this.presetIdx + 1) % ZOOM_PRESETS.length;
+    const p = ZOOM_PRESETS[this.presetIdx];
+    this.zoomScale = p.scale;
+    return p.label;
   }
 
   public snapTo(targetX: number, targetY: number, targetZ: number): void {
-    this.focusPos.set(targetX, targetY + 1.35, targetZ);
-    const dist = 6.2;
+    this.focusPos.set(targetX, targetY + 1.38, targetZ);
+    const dist = 4.2 * this.zoomScale;
     const horiz = Math.cos(this.pitch) * dist;
     const vert = Math.sin(this.pitch) * dist;
     this.currentCamPos.set(
@@ -53,12 +75,21 @@ export class CameraRig {
       this.snapTo(targetX, targetY, targetZ);
     }
 
-    const focusOffsetY = vehicleKind === 'car' ? 1.75 : vehicleKind ? 1.55 : 1.35;
-    const desiredFocus = new THREE.Vector3(targetX, targetY + focusOffsetY, targetZ);
-    const followRate = 1 - Math.exp(-10 * dt);
+    const focusOffsetY = vehicleKind === 'car' ? 1.58 : vehicleKind ? 1.45 : 1.36;
+    const shoulder = vehicleKind ? 0 : 0.34;
+    const rightX = Math.cos(this.yaw);
+    const rightZ = -Math.sin(this.yaw);
+
+    const desiredFocus = new THREE.Vector3(
+      targetX + rightX * shoulder,
+      targetY + focusOffsetY,
+      targetZ + rightZ * shoulder,
+    );
+    const followRate = 1 - Math.exp(-11 * dt);
     this.focusPos.lerp(desiredFocus, followRate);
 
-    const dist = vehicleKind === 'car' ? 9.0 : vehicleKind ? 7.4 : 6.0;
+    const baseDist = vehicleKind === 'car' ? 7.0 : vehicleKind ? 5.4 : 4.2;
+    const dist = baseDist * this.zoomScale;
     const horiz = Math.cos(this.pitch) * dist;
     const vert = Math.sin(this.pitch) * dist;
 
@@ -76,10 +107,10 @@ export class CameraRig {
       let blocked = false;
       for (const box of colliders) {
         if (
-          sx > box.minX - 0.45 &&
-          sx < box.maxX + 0.45 &&
-          sz > box.minZ - 0.45 &&
-          sz < box.maxZ + 0.45 &&
+          sx > box.minX - 0.42 &&
+          sx < box.maxX + 0.42 &&
+          sz > box.minZ - 0.42 &&
+          sz < box.maxZ + 0.42 &&
           sy < box.height + 0.3
         ) {
           blocked = true;
@@ -95,8 +126,8 @@ export class CameraRig {
       }
     }
 
-    const camRate = 1 - Math.exp(-12 * dt);
-    this.currentCamPos.lerp(new THREE.Vector3(desiredX, Math.max(0.95, desiredY), desiredZ), camRate);
+    const camRate = 1 - Math.exp(-13 * dt);
+    this.currentCamPos.lerp(new THREE.Vector3(desiredX, Math.max(0.9, desiredY), desiredZ), camRate);
 
     let shakeX = 0;
     let shakeY = 0;
@@ -109,6 +140,6 @@ export class CameraRig {
     }
 
     camera.position.set(this.currentCamPos.x + shakeX, this.currentCamPos.y + shakeY, this.currentCamPos.z);
-    camera.lookAt(this.focusPos.x, this.focusPos.y + 0.15, this.focusPos.z);
+    camera.lookAt(this.focusPos.x, this.focusPos.y + 0.14, this.focusPos.z);
   }
 }
