@@ -165,7 +165,7 @@ export class InputController {
       this.orbitTotalDist += Math.hypot(dx, dy);
 
       const sens = e.pointerType === 'touch' ? 0.0065 : 0.0048;
-      this.camDeltaYaw -= dx * sens;
+      this.camDeltaYaw += dx * sens;
       this.camDeltaPitch += dy * sens;
     });
 
