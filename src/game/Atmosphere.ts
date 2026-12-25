@@ -260,8 +260,8 @@ export class AtmosphereController {
 
     if (lampStrength > 0) {
       for (const lz of worldRefs.lampPositionsZ) {
-        consider(-7.1, 5.4, lz, lampStrength, 22);
-        consider(7.1, 5.4, lz, lampStrength, 22);
+        consider(10.8, 5.4, lz, lampStrength, 22);
+        consider(25.2, 5.4, lz, lampStrength, 22);
       }
     }
     for (const a of worldRefs.lanternAnchors) {
@@ -332,7 +332,7 @@ export function createSkyDome(): {
     uTime: { value: 0 },
   };
 
-  const skyGeo = new THREE.SphereGeometry(185, 24, 14);
+  const skyGeo = new THREE.SphereGeometry(420, 24, 14);
   const skyMat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,

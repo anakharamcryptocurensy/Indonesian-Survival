@@ -1,0 +1,12 @@
+# Ketapel Taktis Solo (~0.28m ketapel besi-karet dengan kelereng)
+smooth(45)
+_handle = tube([(0, 0, -0.10), (0, 0, 0.02)], 0.020, segs=12)
+_arm_l = tube([(0, 0, 0.02), (0.075, -0.02, 0.13), (0.085, -0.02, 0.18)], 0.011, segs=10)
+_fork = join(_handle, _arm_l | mirror(x))
+wood = _fork | mat("wood", color="#5b341b", roughness=0.65)
+bands = join(
+  tube([(0.085, -0.02, 0.18), (0.02, 0.10, 0.15)], 0.006, segs=8),
+  tube([(-0.085, -0.02, 0.18), (-0.02, 0.10, 0.15)], 0.006, segs=8),
+  box(0.045, 0.022, 0.040, at=(0, 0.105, 0.15)) | bevel(all, 0.008)
+) | mat("rubber", color="#c9352b", roughness=0.65)
+pellet = sphere(0.016, segs=12, rings=8, at=(0, 0.09, 0.15)) | mat("chrome", color="#85c4f2", metallic=0.9, roughness=0.18)

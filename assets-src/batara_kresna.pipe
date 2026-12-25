@@ -1,0 +1,27 @@
+# Bus Rel Batara Kresna / Sepur Solo (~13.5m panjang X, ~2.6m lebar Y, melaju di rel selatan Jl. Slamet Riyadi)
+flat()
+wheels = join([
+  cyl(0.38, 0.14, axis=y, segs=16, at=(wx, wy, 0.38))
+  for wx in (-5.0, -3.2, 3.2, 5.0) for wy in (-0.82, 0.82)
+]) | mat("steel", color="#3a4048", metallic=0.85, roughness=0.34)
+
+_chassis = box(13.2, 2.45, 0.42, z0=0.42) | mat("steel", color="#262a30", roughness=0.6)
+_cab_main = box(13.0, 2.52, 2.35, z0=0.82) | bevel(vertical, 0.25, segs=2)
+body = join(_cab_main, _chassis) | mat("paint", color="#24487a", metallic=0.35, roughness=0.32, clearcoat=0.7)
+
+# Garis merah-krem batik khas kereta wisata & bus rel Solo
+stripe = join(
+  box(13.06, 2.56, 0.42, z0=1.22),
+  box(13.12, 2.42, 0.26, z0=3.16)
+) | mat("paint", color="#d8422b", roughness=0.42)
+
+# Jendela penumpang & kaca masinis
+glass = join(
+  [box(1.35, 2.58, 0.92, z0=1.78) | move(wx, 0, 0) for wx in (-4.4, -2.2, 0.0, 2.2, 4.4)],
+  box(13.12, 1.85, 0.95, z0=1.78)
+) | mat("glass", color="#1b2a38", roughness=0.14, metallic=0.42)
+
+headlight = join([
+  box(0.14, 0.38, 0.22, at=(sx * 6.55, sy * 0.72, 1.15))
+  for sx in (-1, 1) for sy in (-1, 1)
+]) | mat("glow_white", color="#fff7dd", emissive="#ffe5a3", emission=3.0)

@@ -2,7 +2,8 @@
 clips("idle", "walk", "run", "jump", punch1=0.42, punch2=0.48, kick=0.58, ride=1.0, once=["punch1", "punch2", "kick"])
 smooth(70)
 rig = skeleton("biped", 1.7, names="humanoid", root=true,
-  shoulder_l=(0.06, 0.0, 1.39), arm_l=(0.155, 0.0, 1.38), forearm_l=(0.215, 0.02, 1.11), hand_l=(0.235, -0.02, 0.87), fingers_l=(0.245, -0.03, 0.78))
+  shoulder_l=(0.06, 0.0, 1.39), arm_l=(0.155, 0.0, 1.38), forearm_l=(0.215, 0.02, 1.11), hand_l=(0.235, -0.02, 0.87), fingers_l=(0.245, -0.03, 0.78),
+  add=[("weapon", (-0.235, -0.02, 0.82), (-0.235, -0.18, 0.82), "hand_r", "socket")])
 
 def p_ride() = pose(rig,
   move=(0, 0.21, -0.09),

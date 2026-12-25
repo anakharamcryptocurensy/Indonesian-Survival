@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import type { ColliderBox } from './types.ts';
+import type { ColliderBox, VehicleKind } from './types.ts';
 
 export class CameraRig {
-  public yaw = 0; // 0 means camera sits at +Z looking toward -Z (North down Slamet Riyadi)
+  public yaw = 0; // 0 means camera sits at +Z looking toward -Z (North)
   public pitch = 0.34;
   private focusPos = new THREE.Vector3();
-  private currentCamPos = new THREE.Vector3(0, 6, 54);
+  private currentCamPos = new THREE.Vector3(18, 6, 20);
   private trauma = 0;
   private shakeTime = 0;
   private reducedMotion = false;
@@ -24,7 +24,7 @@ export class CameraRig {
 
   public applyOrbitDelta(dYaw: number, dPitch: number): void {
     this.yaw -= dYaw;
-    this.pitch = THREE.MathUtils.clamp(this.pitch + dPitch, 0.12, 1.05);
+    this.pitch = THREE.MathUtils.clamp(this.pitch + dPitch, 0.12, 1.08);
   }
 
   public snapTo(targetX: number, targetY: number, targetZ: number): void {
@@ -46,18 +46,19 @@ export class CameraRig {
     targetX: number,
     targetY: number,
     targetZ: number,
-    inVehicle: boolean,
+    vehicleKind: VehicleKind | null,
     colliders: ColliderBox[],
   ): void {
     if (!this.initialized) {
       this.snapTo(targetX, targetY, targetZ);
     }
 
-    const desiredFocus = new THREE.Vector3(targetX, targetY + (inVehicle ? 1.55 : 1.35), targetZ);
+    const focusOffsetY = vehicleKind === 'car' ? 1.75 : vehicleKind ? 1.55 : 1.35;
+    const desiredFocus = new THREE.Vector3(targetX, targetY + focusOffsetY, targetZ);
     const followRate = 1 - Math.exp(-10 * dt);
     this.focusPos.lerp(desiredFocus, followRate);
 
-    const dist = inVehicle ? 7.6 : 6.0;
+    const dist = vehicleKind === 'car' ? 9.0 : vehicleKind ? 7.4 : 6.0;
     const horiz = Math.cos(this.pitch) * dist;
     const vert = Math.sin(this.pitch) * dist;
 
@@ -65,7 +66,7 @@ export class CameraRig {
     let desiredY = this.focusPos.y + vert;
     let desiredZ = this.focusPos.z + Math.cos(this.yaw) * horiz;
 
-    // Simple camera collision push-in against buildings
+    // Camera collision push-in against buildings
     const steps = 6;
     for (let s = 1; s <= steps; s++) {
       const frac = s / steps;
@@ -95,9 +96,8 @@ export class CameraRig {
     }
 
     const camRate = 1 - Math.exp(-12 * dt);
-    this.currentCamPos.lerp(new THREE.Vector3(desiredX, Math.max(0.9, desiredY), desiredZ), camRate);
+    this.currentCamPos.lerp(new THREE.Vector3(desiredX, Math.max(0.95, desiredY), desiredZ), camRate);
 
-    // Trauma screen shake applied on top of follow
     let shakeX = 0;
     let shakeY = 0;
     if (this.trauma > 0) {

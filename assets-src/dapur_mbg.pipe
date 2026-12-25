@@ -1,0 +1,25 @@
+# Dapur SPPG Makan Bergizi Gratis (MBG) Kota Solo — Dapur sentral higienis + dermaga muat ompreng
+flat()
+stone = join(
+  box(16.0, 12.0, 0.35, z0=0),
+  box(5.6, 2.8, 0.55, z0=0) | move(-4.4, -5.8, 0)
+) | mat("concrete", color="#8c9096", roughness=0.88)
+
+walls = join(
+  box(14.8, 9.6, 4.4, z0=0.35),
+  box(3.8, 2.2, 3.8, z0=0.35) | move(4.8, -5.2, 0)
+) | mat("stucco", color="#e9eef2", roughness=0.75)
+
+# Garis biru-putih gizi & cerobong stainless dapur industri
+accent = box(15.1, 9.9, 0.65, z0=4.2) | mat("paint", color="#1a5c96", roughness=0.48)
+metal = join(
+  [box(1.1, 1.1, 1.6, z0=5.8) | move(cx, 1.0, 0) for cx in (-4.2, 0.0, 4.2)],
+  box(4.2, 0.2, 2.9, z0=0.9) | move(-4.4, -4.82, 0)
+) | mat("aluminum", color="#b9c2cc", metallic=0.82, roughness=0.32)
+glass = join(
+  [box(2.2, 0.16, 1.4, z0=2.0) | move(px, -4.82, 0) for px in (0.6, 3.8)]
+) | mat("glass", color="#223645", roughness=0.14, metallic=0.4)
+roof = loft([
+  [(-7.8, -5.2, 4.85), (7.8, -5.2, 4.85), (7.8, 5.2, 4.85), (-7.8, 5.2, 4.85)],
+  [(-6.8, -0.3, 6.2), (6.8, -0.3, 6.2), (6.8, 0.3, 6.2), (-6.8, 0.3, 6.2)]
+]) | mat("paint", color="#2e5f87", roughness=0.58)

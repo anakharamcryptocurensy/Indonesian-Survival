@@ -1,0 +1,10 @@
+# Bambu Runcing Merah Putih (~1.42m tombak bambu, pegangan di origin menghadap ke -Y)
+smooth(40)
+_bamboo_body = join(
+  tube([(0, 0.42, 0), (0, -0.78, 0)], 0.025, segs=14),
+  [torus(0.026, 0.0045, segs=14, rings=6, axis=y, at=(0, y_n, 0)) for y_n in (-0.52, -0.22, 0.08, 0.34)],
+  cone(0.025, 0.004, 0.24, axis=y) | rot(180, 0, 0) | move(0, -0.90, 0)
+)
+bamboo = _bamboo_body | mat("wood", color="#b79647", roughness=0.62)
+cloth_red = box(0.056, 0.14, 0.056, at=(0, -0.42, 0)) | bevel(all, 0.012) | mat("fabric", color="#cc2222", roughness=0.78)
+cloth_white = box(0.056, 0.13, 0.056, at=(0, -0.29, 0)) | bevel(all, 0.012) | mat("fabric", color="#f2efe8", roughness=0.78)

@@ -499,3 +499,28 @@ export function createShopFacadeTexture(wallColor: string, windowColor = '#25324
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
+
+export function createRiverWaterTextures(): SurfaceTexturePair {
+  const [c, ctx] = makeCanvas(256, 256);
+  const [bc, bctx] = makeCanvas(256, 256);
+
+  ctx.fillStyle = '#2b5e68';
+  ctx.fillRect(0, 0, 256, 256);
+  bctx.fillStyle = '#7e7e7e';
+  bctx.fillRect(0, 0, 256, 256);
+
+  for (let i = 0; i < 420; i++) {
+    const x = (i * 53) % 256;
+    const y = (i * 97) % 256;
+    const w = 18 + (i % 26);
+    ctx.fillStyle = i % 3 === 0 ? 'rgba(92, 168, 176, 0.25)' : 'rgba(24, 58, 66, 0.28)';
+    ctx.fillRect(x, y, w, 4);
+    bctx.fillStyle = i % 2 === 0 ? '#a8a8a8' : '#585858';
+    bctx.fillRect(x, y, w, 3);
+  }
+
+  return {
+    map: toTexture(c, 22, 1.5, false),
+    bumpMap: toTexture(bc, 22, 1.5, true),
+  };
+}

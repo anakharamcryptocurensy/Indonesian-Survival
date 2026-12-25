@@ -12,9 +12,9 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta
       name="description"
-      content="Indonesian Survival — Game petualangan survival 3D ala GTA San Andreas berlatar Kota Solo menuju Jakarta."
+      content="Indonesian Survival — Game petualangan survival 3D berlatar peta Kota Surakarta (Solo) nyata menuju Jakarta."
     />
-    <title>Indonesian Survival — Solo Menuju Istana</title>
+    <title>Indonesian Survival — Kota Solo Nyata</title>
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="data:," />
   </head>
@@ -23,7 +23,7 @@
       <canvas
         id="game-canvas"
         role="img"
-        aria-label="Dunia 3D Indonesian Survival berlatar Kota Solo"
+        aria-label="Dunia 3D Indonesian Survival berlatar Kota Surakarta (Solo)"
         tabindex="0"
       ></canvas>
 
@@ -33,7 +33,7 @@
         <section class="hud-panel hud-top-left" aria-label="Status Pemain">
           <div class="location-badge">
             <span class="dot-live" aria-hidden="true"></span>
-            <span id="hud-location">Jl. Slamet Riyadi — Kota Solo</span>
+            <span id="hud-location">Jl. Jenderal Sudirman — Kota Solo</span>
           </div>
 
           <div class="stat-bars">
@@ -49,7 +49,7 @@
               <div class="bar-track" role="progressbar" aria-label="Kenyang" aria-valuemin="0" aria-valuemax="100" id="bar-hunger-track">
                 <div class="bar-fill bar-hunger" id="bar-hunger"></div>
               </div>
-              <span class="stat-val" id="val-hunger">80</span>
+              <span class="stat-val" id="val-hunger">74</span>
             </div>
             <div class="stat-row">
               <span class="stat-label">TENAGA</span>
@@ -61,7 +61,7 @@
           </div>
 
           <div class="economy-row">
-            <div class="money-pill" id="hud-money">Rp 5.000</div>
+            <div class="money-pill" id="hud-money">Rp 2.000</div>
             <div class="support-pill" id="hud-support">Dukungan Warga: 5%</div>
           </div>
 
@@ -138,7 +138,7 @@
                 id="btn-map"
                 class="hud-btn"
                 aria-haspopup="dialog"
-                title="Peta Solo - Jakarta"
+                title="Peta Kota Solo (M)"
               >
                 Peta (M)
               </button>
@@ -158,12 +158,12 @@
           <div class="hud-right-body">
             <article class="mission-card" aria-live="polite">
               <div class="mission-tag" id="mission-chapter">BABAK 1 · KOTA SOLO</div>
-              <h2 class="mission-title" id="mission-title">Perut Kosong di Slamet Riyadi</h2>
+              <h2 class="mission-title" id="mission-title">Cari Nafkah di Pasar Gede</h2>
               <p class="mission-desc" id="mission-desc">Kerja angkut karung di Pasar Gede untuk membeli makan di Angkringan.</p>
             </article>
 
             <div class="minimap-frame">
-              <canvas id="minimap-canvas" width="144" height="144" aria-label="Peta mini Kota Solo"></canvas>
+              <canvas id="minimap-canvas" width="144" height="144" aria-label="Peta mini Kota Surakarta"></canvas>
               <span class="minimap-compass" aria-hidden="true">U</span>
             </div>
           </div>
@@ -173,6 +173,15 @@
         <div id="interact-prompt" class="interact-prompt hidden" role="status" aria-live="polite">
           <kbd class="prompt-key" id="interact-key">E</kbd>
           <span id="interact-text">Bicara dengan Pak Karjo</span>
+        </div>
+
+        <!-- Weapon Selector Hotbar (1..5) -->
+        <div id="weapon-bar" class="weapon-bar" role="toolbar" aria-label="Pilih Senjata">
+          <button type="button" class="weapon-slot" data-weapon="fists" aria-pressed="true" title="Tangan Kosong (1)"><b>1</b> Silat</button>
+          <button type="button" class="weapon-slot locked" data-weapon="pentungan" aria-pressed="false" aria-disabled="true" title="Pentungan Ronda (2)"><b>2</b> Pentung</button>
+          <button type="button" class="weapon-slot locked" data-weapon="bambu_runcing" aria-pressed="false" aria-disabled="true" title="Bambu Runcing (3)"><b>3</b> Bambu</button>
+          <button type="button" class="weapon-slot locked" data-weapon="linggis" aria-pressed="false" aria-disabled="true" title="Linggis Baja (4)"><b>4</b> Linggis</button>
+          <button type="button" class="weapon-slot locked" data-weapon="ketapel" aria-pressed="false" aria-disabled="true" title="Ketapel Taktis (5)"><b>5</b> Ketapel</button>
         </div>
 
         <!-- Bottom Left & Right: Virtual Touch Controls (Auto on mobile or toggled) -->
@@ -185,8 +194,9 @@
 
           <div class="touch-buttons">
             <button type="button" id="touch-interact" class="touch-btn touch-interact is-inactive">AKSI</button>
-            <button type="button" id="touch-vehicle" class="touch-btn touch-vehicle">MOTOR</button>
+            <button type="button" id="touch-vehicle" class="touch-btn touch-vehicle">NAIK</button>
             <button type="button" id="touch-sprint" class="touch-btn touch-sprint">LARI</button>
+            <button type="button" id="touch-jump" class="touch-btn touch-jump">LOMPAT</button>
             <button type="button" id="touch-dodge" class="touch-btn touch-dodge">HINDAR</button>
             <button type="button" id="touch-heavy" class="touch-btn touch-heavy">TENDANG</button>
             <button type="button" id="touch-attack" class="touch-btn touch-attack">PUKUL</button>
@@ -197,12 +207,13 @@
         <div id="desktop-hints" class="desktop-hints">
           <span><b>WASD</b> Gerak</span>
           <span><b>Shift</b> Lari</span>
-          <span><b>Klik/J</b> Pukul</span>
-          <span><b>K</b> Tendang</span>
-          <span><b>Spasi</b> Hindar</span>
-          <span><b>F</b> Motor</span>
+          <span><b>Spasi</b> Lompat</span>
+          <span><b>C</b> Hindar</span>
+          <span><b>Klik/J</b> Pukul/Tembak</span>
+          <span><b>K</b> Kuat</span>
+          <span><b>1-5</b> Senjata</span>
+          <span><b>F</b> Mobil/Motor/Sepeda</span>
           <span><b>E</b> Aksi</span>
-          <span><b>Seret Mouse</b> Kamera</span>
         </div>
       </div>
 
@@ -213,7 +224,7 @@
           <h2 id="rotate-title">Putar Ponsel ke Posisi Landscape</h2>
           <p>
             <strong>Indonesian Survival</strong> dirancang untuk layar horizontal (landscape) agar kontrol jempol,
-            kamera GTA, dan minimap Kota Solo terasa lega dan nyaman.
+            kamera 3D, dan peta Kota Solo terasa lega dan nyaman.
           </p>
           <div class="rotate-actions">
             <button type="button" id="btn-force-landscape" class="btn-primary">
@@ -226,7 +237,7 @@
         </div>
       </aside>
 
-      <!-- Toast Region (popover="manual" notifications + screen reader region) -->
+      <!-- Toast Region (popover="manual" notifications) -->
       <p class="visually-hidden">Notifikasi Permainan</p>
       <div id="toast-region" class="toast-region" popover="manual" role="region" aria-label="Notifikasi Permainan" aria-live="polite"></div>
 
@@ -234,16 +245,16 @@
       <section id="title-screen" class="title-screen" aria-labelledby="game-main-title">
         <div class="title-backdrop"></div>
         <div class="title-card">
-          <p class="title-kicker">REPUBLIK NUSANTARA · PROTOTIPE WILAYAH 1</p>
+          <p class="title-kicker">REPUBLIK NUSANTARA · WILAYAH 1 KOTA SURAKARTA</p>
           <h1 id="game-main-title" class="game-title">INDONESIAN SURVIVAL</h1>
           <p class="game-subtitle">
-            Dari Rakyat Jelata di Kota Solo Menuju Revolusi Istana Jakarta
+            Peta Asli Kota Solo · Revolusi Anti-Korupsi Menuju Istana Jakarta
           </p>
           <div class="title-story">
             <p>
-              Kamu memulai hidup dari nol di tepi <strong>Jalan Slamet Riyadi, Solo</strong> dengan dompet tipis dan perut keroncongan.
-              Di negeri yang dikuasai kartel proyek dan oknum bayaran, satu-satunya cara mengubah nasib adalah bertahan hidup,
-              merebut hati rakyat, dan menumbangkan para penguasa korup wilayah demi wilayah hingga ke <strong>Jakarta</strong>.
+              Jelajahi <strong>Jl. Slamet Riyadi, Pasar Gede, Kali Pepe, Benteng Vastenburg, Ngarsopuro, Keraton &amp; Manahan</strong> dengan
+              sepeda, motor, atau mobil. Tumbangkan Juragan Kartono, lalu bongkar korupsi dana <strong>MBG Kota Solo</strong>,
+              gedung <strong>Koperasi Desa Merah Putih</strong>, dan <strong>Fasilitas Umum</strong>!
             </p>
           </div>
           <div class="title-actions">
@@ -257,7 +268,7 @@
           <div class="title-footer">
             <span>Mode Ponsel Landscape &amp; Desktop</span>
             <span>·</span>
-            <span>Kontrol: Layar Sentuh &amp; Keyboard/Mouse</span>
+            <span>Lompat, Senjata, Mobil, Motor &amp; Sepeda</span>
           </div>
         </div>
       </section>
@@ -271,7 +282,7 @@
               <button type="submit" value="close" class="modal-close" aria-label="Tutup">✕</button>
             </form>
           </header>
-          <p class="modal-sub" id="shop-wallet-info">Uangmu: Rp 5.000 · Kenyang: 80%</p>
+          <p class="modal-sub" id="shop-wallet-info">Uangmu: Rp 2.000 · Kenyang: 74%</p>
           <div class="shop-list" id="shop-items"></div>
           <footer class="modal-footer">
             <form method="dialog">
@@ -284,41 +295,59 @@
       <dialog id="map-dialog" aria-labelledby="map-dialog-title">
         <div class="modal-shell modal-wide">
           <header class="modal-header">
-            <h1 id="map-dialog-title">Peta Revolusi: Solo → Jakarta</h1>
+            <h1 id="map-dialog-title">Peta Nyata Kota Surakarta (Solo) &amp; Progres Misi</h1>
             <form method="dialog">
               <button type="submit" value="close" class="modal-close" aria-label="Tutup">✕</button>
             </form>
           </header>
+
+          <div class="city-map-wrap">
+            <canvas
+              id="city-map-canvas"
+              width="460"
+              height="340"
+              aria-label="Peta jalan dan ikon Kota Surakarta"
+              aria-describedby="city-map-summary"
+            ></canvas>
+            <div id="city-map-summary" class="city-map-summary">
+              <p><strong>Jalan Utama:</strong> Jl. Slamet Riyadi (Citywalk &amp; Rel Batara Kresna), Jl. Jend. Sudirman, Jl. Urip Sumohardjo, Koridor Gatsu, Jl. Adi Sucipto, Jl. Kapten Mulyadi &amp; Kali Pepe.</p>
+              <p id="map-fasum-status">Audit Fasilitas Umum: Puskesmas (Belum), Tanggul Kali Pepe (Belum), Taman/PJU Manahan (Belum).</p>
+            </div>
+          </div>
+
           <div class="route-map" id="route-progress">
             <div class="route-node active" id="route-solo">
               <span class="route-badge">WILAYAH 1 · AKTIF</span>
               <strong>Kota Surakarta (Solo)</strong>
-              <p>Jl. Slamet Riyadi, Pasar Gede, Angkringan, Balai Kota</p>
-              <small id="route-solo-status">Bos: Juragan Kartono (Belum Kalah)</small>
+              <p>Balai Kota, MBG Penumping, KDKMP, Fasum, Vastenburg</p>
+              <small id="route-solo-status">Tahap: Mulai di Pasar Gede</small>
             </div>
             <div class="route-arrow" aria-hidden="true">→</div>
             <div class="route-node locked" id="route-pantura">
-              <span class="route-badge">WILAYAH 2 · TAHAP LANJUT</span>
+              <span class="route-badge">WILAYAH 2 · LANJUTAN</span>
               <strong>Semarang / Pantura</strong>
-              <p>Pelabuhan Kartel &amp; Gudang Logistik Nasional</p>
-              <small>Buka setelah membebaskan Kota Solo</small>
+              <p>Pelabuhan Kartel &amp; Gudang Logistik</p>
+              <small>Buka setelah Solo merdeka 100%</small>
             </div>
             <div class="route-arrow" aria-hidden="true">→</div>
             <div class="route-node locked" id="route-jakarta">
               <span class="route-badge">TUJUAN AKHIR</span>
               <strong>DKI Jakarta — Istana</strong>
-              <p>Sudirman–Thamrin, Parlemen &amp; Revolusi Kursi Presiden</p>
-              <small>Bos Akhir: Presiden Petahana &amp; Oligarki</small>
+              <p>Revolusi Kursi Presiden</p>
+              <small>Menunggu Wilayah 1 &amp; 2</small>
             </div>
           </div>
+
           <div class="legend-grid">
-            <div><span class="leg-dot leg-player"></span> Posisimu (Satria)</div>
-            <div><span class="leg-dot leg-mission"></span> Target Misi Aktif</div>
-            <div><span class="leg-dot leg-food"></span> Angkringan Pak Karjo</div>
-            <div><span class="leg-dot leg-motor"></span> Motor Bebek</div>
-            <div><span class="leg-dot leg-enemy"></span> Preman / Oknum</div>
-            <div><span class="leg-dot leg-boss"></span> Balai Kota (Bos Solo)</div>
+            <div><span class="leg-dot leg-player"></span> Satria</div>
+            <div><span class="leg-dot leg-mission"></span> Target Misi</div>
+            <div><span class="leg-dot leg-food"></span> Angkringan</div>
+            <div><span class="leg-dot leg-motor"></span> Motor/Sepeda</div>
+            <div><span class="leg-dot leg-car"></span> Mobil</div>
+            <div><span class="leg-dot leg-enemy"></span> Musuh</div>
+            <div><span class="leg-dot leg-boss"></span> Bos Kartel</div>
           </div>
+
           <footer class="modal-footer">
             <form method="dialog">
               <button type="submit" value="close" class="btn-primary">Lanjutkan Bermain</button>
@@ -336,15 +365,16 @@
             </form>
           </header>
           <div class="controls-grid">
-            <div><strong>Gerak</strong><span>W A S D / Panah / Joystick Kiri</span></div>
+            <div><strong>Gerak</strong><span>W A S D / Panah / Joystick</span></div>
             <div><strong>Lari Cepat</strong><span>Shift / Tombol LARI</span></div>
-            <div><strong>Pukul Cepat</strong><span>Klik Kiri / J / Tombol PUKUL</span></div>
-            <div><strong>Tendang Kuat</strong><span>K / Tombol TENDANG</span></div>
-            <div><strong>Menghindar / Rem</strong><span>Spasi / Tombol HINDAR</span></div>
-            <div><strong>Naik / Turun Motor</strong><span>F / Tombol MOTOR</span></div>
-            <div><strong>Interaksi / Kerja / Makan</strong><span>E / Tombol AKSI</span></div>
-            <div><strong>Putar Kamera</strong><span>Seret Mouse / Sentuh Layar</span></div>
-            <div><strong>Ubah Waktu (Sore/Malam)</strong><span>T / Tombol Suasana</span></div>
+            <div><strong>Melompat</strong><span>Spasi / Tombol LOMPAT</span></div>
+            <div><strong>Menghindar</strong><span>C atau Q / Tombol HINDAR</span></div>
+            <div><strong>Pukul / Tembak Ketapel</strong><span>Klik Kiri / J / Tombol PUKUL</span></div>
+            <div><strong>Tendang / Serangan Kuat</strong><span>K / Tombol TENDANG</span></div>
+            <div><strong>Ganti Senjata</strong><span>Tombol 1–5 / Bar Senjata</span></div>
+            <div><strong>Naik Mobil / Motor / Sepeda</strong><span>F / Tombol NAIK</span></div>
+            <div><strong>Interaksi / Audit Proyek</strong><span>E / Tombol AKSI</span></div>
+            <div><strong>Peta Kota Solo</strong><span>M / Tombol Peta</span></div>
           </div>
           <footer class="modal-footer modal-actions-row">
             <button type="button" id="btn-save-now" class="btn-secondary">Simpan Progres</button>

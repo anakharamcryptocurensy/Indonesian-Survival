@@ -239,10 +239,10 @@
 
   .boss-hud {
     position: fixed;
-    top: max(0.75rem, env(safe-area-inset-top, 0px));
+    top: max(3.35rem, calc(env(safe-area-inset-top, 0px) + 3.0rem));
     left: 50%;
     transform: translateX(-50%);
-    width: min(440px, 46dvw);
+    width: min(360px, 42dvw);
     background: rgba(34, 14, 14, 0.9);
     border: 1px solid rgba(229, 77, 66, 0.55);
     border-radius: 10px;
@@ -426,7 +426,7 @@
 
   .interact-prompt {
     position: fixed;
-    bottom: max(4.2rem, calc(env(safe-area-inset-bottom, 0px) + 3.4rem));
+    bottom: max(5.85rem, calc(env(safe-area-inset-bottom, 0px) + 5.6rem));
     left: 50%;
     transform: translateX(-50%);
     background: rgba(20, 17, 14, 0.92);
@@ -451,20 +451,63 @@
     font-size: 0.78rem;
   }
 
+  .weapon-bar {
+    position: fixed;
+    bottom: max(2.7rem, calc(env(safe-area-inset-bottom, 0px) + 2.5rem));
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 0.28rem;
+    background: rgba(18, 16, 13, 0.84);
+    border: 1px solid rgba(227, 184, 96, 0.28);
+    border-radius: 10px;
+    padding: 0.24rem 0.36rem;
+    pointer-events: auto;
+    z-index: 12;
+  }
+
+  .weapon-slot {
+    min-block-size: 32px;
+    min-inline-size: 36px;
+    padding: 0.2rem 0.5rem;
+    border-radius: 7px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(34, 29, 24, 0.9);
+    color: var(--text-main);
+    font-size: 0.68rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .weapon-slot b {
+    color: var(--gold);
+    margin-right: 0.15rem;
+  }
+
+  .weapon-slot[aria-pressed="true"] {
+    border-color: var(--gold);
+    background: rgba(98, 69, 22, 0.92);
+    color: #fff6dc;
+  }
+
+  .weapon-slot.locked {
+    opacity: 0.38;
+  }
+
   .desktop-hints {
     position: fixed;
-    bottom: max(0.65rem, env(safe-area-inset-bottom, 0px));
+    bottom: max(0.55rem, env(safe-area-inset-bottom, 0px));
     left: 50%;
     transform: translateX(-50%);
     display: flex;
     flex-wrap: nowrap;
     justify-content: center;
-    gap: 0.65rem;
+    gap: 0.55rem;
     background: rgba(18, 16, 13, 0.78);
     border: 1px solid rgba(255, 255, 255, 0.12);
     border-radius: 999px;
-    padding: 0.34rem 0.9rem;
-    font-size: 0.68rem;
+    padding: 0.3rem 0.85rem;
+    font-size: 0.66rem;
     color: var(--text-muted);
     white-space: nowrap;
   }
@@ -518,23 +561,23 @@
     bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
     right: max(0.75rem, env(safe-area-inset-right, 0px));
     display: grid;
-    grid-template-columns: repeat(3, minmax(56px, auto));
+    grid-template-columns: repeat(4, minmax(52px, auto));
     grid-template-areas:
-      "aksi motor lari"
-      "hindar tendang pukul";
-    gap: 0.48rem;
+      "aksi motor lari ."
+      "hindar lompat tendang pukul";
+    gap: 0.42rem;
     pointer-events: auto;
     align-items: end;
   }
 
   .touch-btn {
-    min-block-size: 52px;
-    min-inline-size: 58px;
+    min-block-size: 50px;
+    min-inline-size: 54px;
     border-radius: 14px;
     border: 1.5px solid rgba(255, 255, 255, 0.25);
     background: rgba(26, 22, 18, 0.84);
     color: var(--text-main);
-    font-size: 0.68rem;
+    font-size: 0.66rem;
     font-weight: 800;
     letter-spacing: 0.03em;
     touch-action: none;
@@ -564,6 +607,12 @@
     grid-area: lari;
   }
 
+  .touch-jump {
+    grid-area: lompat;
+    background: rgba(42, 108, 168, 0.88);
+    border-color: #8cc9ff;
+  }
+
   .touch-dodge {
     grid-area: hindar;
   }
@@ -575,8 +624,8 @@
 
   .touch-attack {
     grid-area: pukul;
-    min-block-size: 56px;
-    min-inline-size: 64px;
+    min-block-size: 54px;
+    min-inline-size: 62px;
     background: rgba(185, 41, 43, 0.9);
     border-color: #f08a7e;
   }
@@ -962,19 +1011,72 @@
       width: 44px;
       height: 44px;
     }
+    .touch-buttons {
+      grid-template-columns: repeat(3, minmax(46px, auto));
+      grid-template-areas:
+        "aksi . ."
+        "hindar motor lari"
+        "lompat tendang pukul";
+      gap: 0.24rem;
+    }
     .touch-btn {
       min-block-size: 44px;
-      min-inline-size: 52px;
-      font-size: 0.64rem;
+      min-inline-size: 46px;
+      font-size: 0.58rem;
     }
     .touch-attack {
-      min-block-size: 48px;
-      min-inline-size: 58px;
+      min-block-size: 44px;
+      min-inline-size: 48px;
+    }
+    .weapon-bar {
+      bottom: max(0.42rem, env(safe-area-inset-bottom, 0px));
+      left: calc(50% - 24px);
+      padding: 0.14rem 0.2rem;
+      gap: 0.14rem;
+    }
+    .weapon-slot {
+      min-block-size: 32px;
+      min-inline-size: 24px;
+      padding: 0.12rem 0.26rem;
+      font-size: 0.56rem;
     }
     .interact-prompt {
-      bottom: max(0.85rem, env(safe-area-inset-bottom, 0px));
-      padding: 0.35rem 0.75rem;
-      font-size: 0.74rem;
+      bottom: max(3.6rem, calc(env(safe-area-inset-bottom, 0px) + 3.4rem));
+      padding: 0.32rem 0.7rem;
+      font-size: 0.72rem;
+    }
+  }
+
+  .city-map-wrap {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    gap: 0.75rem;
+    align-items: center;
+  }
+
+  #city-map-canvas {
+    width: 100%;
+    height: auto;
+    border-radius: 10px;
+    border: 1px solid var(--border-subtle);
+    background: #1a2117;
+    display: block;
+  }
+
+  .city-map-summary {
+    display: grid;
+    gap: 0.45rem;
+    font-size: 0.76rem;
+    line-height: 1.45;
+    color: var(--text-muted);
+    background: var(--surface-card);
+    border-radius: 10px;
+    padding: 0.65rem 0.8rem;
+  }
+
+  @media (max-width: 640px) {
+    .city-map-wrap {
+      grid-template-columns: 1fr;
     }
   }
 
@@ -1042,6 +1144,7 @@
   .leg-mission { background: #f2cf5b; }
   .leg-food { background: #4aa3ff; }
   .leg-motor { background: #e8e8e8; }
+  .leg-car { background: #6cb8ff; }
   .leg-enemy { background: #e8584d; }
   .leg-boss { background: #ff2e93; }
 
@@ -1099,7 +1202,7 @@
   .toast-region {
     position: fixed;
     inset: auto;
-    top: max(4.1rem, env(safe-area-inset-top, 0px));
+    top: max(6.6rem, calc(env(safe-area-inset-top, 0px) + 6.2rem));
     left: 50%;
     transform: translateX(-50%);
     margin: 0;

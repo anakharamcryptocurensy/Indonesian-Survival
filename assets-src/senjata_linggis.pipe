@@ -1,0 +1,13 @@
+# Linggis Besi Proyek (~0.92m linggis baja anti-korupsi, pegangan di origin)
+smooth(35)
+_bar = tube([
+  (0, 0.24, 0),
+  (0, 0.0, 0),
+  (0, -0.58, 0),
+  (0, -0.72, 0.06),
+  (0, -0.76, 0.16)
+], [0.020, 0.020, 0.020, 0.022, 0.012], segs=10)
+_chisel = box(0.044, 0.08, 0.014, at=(0, 0.27, 0)) | bevel(all, 0.005)
+_hook = box(0.046, 0.022, 0.08, at=(0, -0.76, 0.16)) | bevel(all, 0.005)
+metal = join(_bar, _chisel, _hook) | mat("steel", color="#4e5864", metallic=0.86, roughness=0.34)
+grip_wrap = box(0.046, 0.20, 0.046, at=(0, 0.0, 0)) | bevel(all, 0.008) | mat("rubber", color="#b82c26", roughness=0.75)

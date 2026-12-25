@@ -1,0 +1,46 @@
+# Sepeda Onthel / Commuter Solo (~1.72m panjang, hadap -Y untuk game Three.js)
+smooth(40)
+def bike_wheel(y_pos) = [
+  torus(0.32, 0.030, segs=26, rings=10, axis=x) | move(0, y_pos, 0.35),
+  torus(0.285, 0.015, segs=24, rings=8, axis=x) | move(0, y_pos, 0.35),
+  cyl(0.032, 0.10, axis=x, segs=12, at=(0, y_pos, 0.35)),
+  join([tube([(0, y_pos, 0.35), (0, y_pos + 0.28*cos(radians(a)), 0.35 + 0.28*sin(radians(a)))], 0.006, segs=6) for a in range(0, 360, 45)])
+]
+_wf = bike_wheel(-0.52)
+_wr = bike_wheel(0.52)
+
+tyres = join(_wf[0], _wr[0]) | mat("rubber", color="#18191c", roughness=0.88)
+rims = join(_wf[1], _wr[1], _wf[2], _wr[2], _wf[3], _wr[3]) | mat("chrome", color="#cfd4dc", metallic=0.88, roughness=0.22)
+
+# Rangka besi klasik + spatbor merah maroon Solo
+_frame = join(
+  tube([(0, 0.04, 0.34), (0, 0.18, 0.84)], 0.022, segs=10),
+  tube([(0, 0.18, 0.84), (0, -0.34, 0.86)], 0.021, segs=10),
+  tube([(0, 0.04, 0.34), (0, -0.36, 0.78)], 0.023, segs=10),
+  tube([(0, -0.34, 0.90), (0, -0.38, 0.62)], 0.024, segs=10),
+  tube([(0.04, -0.38, 0.62), (0.045, -0.52, 0.35)], 0.015, segs=8) | mirror(x),
+  tube([(0.05, 0.16, 0.80), (0.055, 0.52, 0.35)], 0.013, segs=8) | mirror(x),
+  tube([(0.05, 0.04, 0.34), (0.055, 0.52, 0.35)], 0.014, segs=8) | mirror(x),
+  box(0.06, 0.42, 0.05, at=(0, 0.52, 0.72)) | bevel(all, 0.015)
+)
+frame = _frame | mat("paint", color="#20523c", metallic=0.45, roughness=0.32, clearcoat=0.75)
+
+# Setang ontel, pedal & keranjang depan
+_metal = join(
+  tube([(0, -0.34, 0.88), (0, -0.32, 1.04)], 0.017, segs=8),
+  tube([(-0.28, -0.22, 1.03), (-0.16, -0.31, 1.05), (0, -0.32, 1.05), (0.16, -0.31, 1.05), (0.28, -0.22, 1.03)], 0.014, segs=8),
+  cyl(0.09, 0.03, axis=x, segs=16, at=(0.04, 0.04, 0.34)),
+  box(0.32, 0.42, 0.04, at=(0, 0.52, 0.74)) | bevel(all, 0.01)
+)
+metal = _metal | mat("chrome", color="#bfc5cd", metallic=0.82, roughness=0.28)
+
+# Jok kulit coklat + grip setang
+_leather = join(
+  box(0.20, 0.28, 0.085, at=(0, 0.19, 0.89)) | bevel(all, 0.03, segs=2),
+  tube([(0.24, -0.25, 1.035), (0.31, -0.20, 1.028)], 0.020, segs=10) | mirror(x)
+)
+seat = _leather | mat("leather", color="#693b1f", roughness=0.65)
+
+# Lampu dinamo klasik depan & reflektor belakang
+headlight = cyl(0.045, 0.09, axis=y, segs=14, at=(0, -0.43, 0.86)) | mat("neon", color="#fff1c4", emissive="#ffe599", emission=2.8)
+taillight = box(0.06, 0.04, 0.06, at=(0, 0.73, 0.73)) | mat("neon", color="#ff3b30", emissive="#d92018", emission=2.0)

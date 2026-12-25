@@ -1,0 +1,18 @@
+# Rumah Kampung Jawa Solo (~7.6m x 7.2m) — Atap genteng limasan & teras tiang kayu
+flat()
+stone = box(7.8, 7.6, 0.24, z0=0) | mat("concrete", color="#8d8980", roughness=0.92)
+walls = box(7.2, 5.8, 3.25, z0=0.24) | move(0, 0.55, 0) | mat("stucco", color="#e6dcc9", roughness=0.88)
+wood = join(
+  box(1.15, 0.14, 2.25, z0=0.24) | move(0, -2.36, 0),
+  [box(0.22, 0.22, 2.8, z0=0.24) | move(px, -3.55, 0) for px in (-2.8, -1.0, 1.0, 2.8)],
+  box(1.2, 0.2, 0.65, z0=0.24) | move(-2.0, -3.2, 0)
+) | mat("wood", color="#623c1f", roughness=0.72)
+glass = join(
+  [box(1.2, 0.14, 1.25, z0=1.2) | move(px, -2.36, 0) for px in (-2.0, 2.0)]
+) | mat("glass", color="#223544", roughness=0.14, metallic=0.35)
+_terrace_roof = box(7.4, 2.0, 0.24, z0=3.15) | rot(-10, 0, 0) | move(0, -2.95, 0)
+_main_roof = loft([
+  [(-4.2, -2.7, 3.45), (4.2, -2.7, 3.45), (4.2, 3.9, 3.45), (-4.2, 3.9, 3.45)],
+  [(-1.8, 0.2, 5.35), (1.8, 0.2, 5.35), (1.8, 1.0, 5.35), (-1.8, 1.0, 5.35)]
+])
+roof = join(_terrace_roof, _main_roof) | mat("clay", color="#9f4024", roughness=0.84)

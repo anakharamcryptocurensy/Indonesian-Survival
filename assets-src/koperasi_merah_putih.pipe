@@ -1,0 +1,29 @@
+# Gedung Koperasi Desa/Kelurahan Merah Putih (KDKMP 30x20m skala game 18x12m) — Fasad Merah Putih + Bagian Proyek Terbengkalai
+flat()
+stone = box(18.5, 13.5, 0.35, z0=0) | mat("concrete", color="#8c8a84", roughness=0.92)
+
+# Dinding utama putih + gerai klinik & sembako + bagian dinding setengah jadi (sisa korupsi)
+_main_hall = box(17.0, 9.5, 4.4, z0=0.35) | move(0, 1.2, 0)
+_porch_cols = join([box(0.45, 0.45, 4.2, z0=0.35) | move(px, -4.6, 0) for px in (-7.2, -3.6, 0.0, 3.6, 7.2)])
+walls = join(_main_hall, _porch_cols) | mat("stucco", color="#f3f1ec", roughness=0.82)
+
+# Fasia Merah Putih khas KDKMP nasional
+red_band = join(
+  box(17.6, 1.2, 1.05, z0=4.55) | move(0, -4.3, 0),
+  box(5.4, 0.3, 0.85, z0=4.6) | move(0, -4.95, 0)
+) | mat("paint", color="#c92323", roughness=0.45)
+
+# Kaca gerai apotek, gerai sembako & kantor simpan pinjam
+glass = join(
+  [box(3.2, 0.16, 2.3, z0=1.2) | move(px, -3.58, 0) for px in (-5.4, 0.0, 5.4)]
+) | mat("glass", color="#223544", roughness=0.14, metallic=0.38)
+
+# Atap spandek merah marun
+roof = loft([
+  [(-9.2, -5.2, 5.55), (9.2, -5.2, 5.55), (9.2, 6.2, 5.55), (-9.2, 6.2, 5.55)],
+  [(-8.6, 0.2, 7.25), (8.6, 0.2, 7.25), (8.6, 0.9, 7.25), (-8.6, 0.9, 7.25)]
+]) | mat("clay", color="#9f2424", roughness=0.68)
+
+# Tumpukan besi/bata mangkrak di sudut proyek (jejak pemotongan spek kontraktor)
+_rebar = join([cyl(0.05, 2.2, z0=0.35, segs=6, at=(6.4 + i*0.25, -4.6, 0)) for i in range(4)])
+metal = _rebar | mat("steel", color="#5a6068", metallic=0.78, roughness=0.45)

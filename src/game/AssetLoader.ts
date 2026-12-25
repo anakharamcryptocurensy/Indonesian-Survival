@@ -7,6 +7,10 @@ import type { AnimatedActor, CharacterAnimState } from './types.ts';
 export type CharacterModelKey = 'char_hero' | 'char_preman' | 'char_oknum' | 'char_boss' | 'char_warga';
 export type PropModelKey =
   | 'motor_bebek'
+  | 'sepeda_solo'
+  | 'mobil_indo'
+  | 'becak_solo'
+  | 'batara_kresna'
   | 'angkringan'
   | 'gapura_solo'
   | 'pendopo_solo'
@@ -14,8 +18,18 @@ export type PropModelKey =
   | 'pasar_gede'
   | 'pos_ronda'
   | 'pohon_solo'
-  | 'becak_solo'
-  | 'mobil_indo';
+  | 'benteng_vastenburg'
+  | 'keraton_solo'
+  | 'masjid_zayed'
+  | 'koperasi_merah_putih'
+  | 'dapur_mbg'
+  | 'puskesmas_solo'
+  | 'rumah_jawa'
+  | 'monumen_gladag'
+  | 'senjata_pentungan'
+  | 'senjata_bambu'
+  | 'senjata_linggis'
+  | 'senjata_ketapel';
 
 function ensureTriplanarUVs(geom: THREE.BufferGeometry, uvScale: number): void {
   if (geom.getAttribute('uv')) return;
@@ -59,7 +73,14 @@ export class AssetLoader {
     this.windowMaterials = [];
     const pbr = getMaterialPbrBank();
     const charKeys = new Set<string>(['char_hero', 'char_preman', 'char_oknum', 'char_boss', 'char_warga']);
-    const buildingWindowKeys = new Set<string>(['ruko_solo', 'pasar_gede']);
+    const buildingWindowKeys = new Set<string>([
+      'ruko_solo',
+      'pasar_gede',
+      'rumah_jawa',
+      'koperasi_merah_putih',
+      'dapur_mbg',
+      'puskesmas_solo',
+    ]);
 
     const keys: Array<CharacterModelKey | PropModelKey> = [
       'char_hero',
@@ -68,6 +89,10 @@ export class AssetLoader {
       'char_boss',
       'char_warga',
       'motor_bebek',
+      'sepeda_solo',
+      'mobil_indo',
+      'becak_solo',
+      'batara_kresna',
       'angkringan',
       'gapura_solo',
       'pendopo_solo',
@@ -75,8 +100,18 @@ export class AssetLoader {
       'pasar_gede',
       'pos_ronda',
       'pohon_solo',
-      'becak_solo',
-      'mobil_indo',
+      'benteng_vastenburg',
+      'keraton_solo',
+      'masjid_zayed',
+      'koperasi_merah_putih',
+      'dapur_mbg',
+      'puskesmas_solo',
+      'rumah_jawa',
+      'monumen_gladag',
+      'senjata_pentungan',
+      'senjata_bambu',
+      'senjata_linggis',
+      'senjata_ketapel',
     ];
 
     await Promise.all(
@@ -116,6 +151,13 @@ export class AssetLoader {
     const mName = mat.name;
     const pName = partName;
 
+    if (pName === 'water' || mName === 'water') {
+      mat.roughness = 0.1;
+      mat.metalness = 0.25;
+      mat.envMapIntensity = 1.6;
+      return;
+    }
+
     if (pName === 'glass' || mName === 'glass') {
       mat.envMapIntensity = 1.45;
       mat.roughness = 0.12;
@@ -131,6 +173,8 @@ export class AssetLoader {
       pName === 'body_red' ||
       pName === 'body_green' ||
       pName === 'fairing' ||
+      pName === 'frame' ||
+      pName === 'stripe' ||
       mName === 'car_paint' ||
       mName === 'paint' ||
       mName === 'paint_green'
@@ -142,14 +186,21 @@ export class AssetLoader {
     if (
       pName === 'rims' ||
       pName === 'metal' ||
+      pName === 'wheels' ||
       pName === 'badge' ||
       pName === 'cane' ||
       pName === 'crown' ||
+      pName === 'bronze' ||
+      pName === 'pellet' ||
+      pName === 'domes' ||
       mName === 'aluminum' ||
       mName === 'gold' ||
-      mName === 'steel'
+      mName === 'steel' ||
+      mName === 'brass' ||
+      mName === 'chrome' ||
+      mName === 'marble'
     ) {
-      mat.envMapIntensity = 1.4;
+      mat.envMapIntensity = 1.42;
       return;
     }
 
@@ -169,8 +220,13 @@ export class AssetLoader {
       pName === 'floor_stone' ||
       pName === 'stone' ||
       pName === 'base' ||
+      pName === 'blue_trim' ||
+      pName === 'red_band' ||
+      pName === 'green_band' ||
+      pName === 'accent' ||
       mName === 'stucco' ||
-      mName === 'cream_wall'
+      mName === 'cream_wall' ||
+      mName === 'concrete'
     ) {
       mat.map = pbr.stucco.map;
       mat.bumpMap = pbr.stucco.bumpMap;
@@ -181,7 +237,7 @@ export class AssetLoader {
       return;
     }
 
-    if (pName === 'wood' || pName === 'pillars' || pName === 'beams' || mName === 'wood') {
+    if (pName === 'wood' || pName === 'bamboo' || pName === 'pillars' || pName === 'beams' || mName === 'wood') {
       mat.map = pbr.woodGrain.map;
       mat.bumpMap = pbr.woodGrain.bumpMap;
       mat.bumpScale = 0.03;
@@ -268,11 +324,14 @@ export class AssetLoader {
       fallback.play();
     }
 
+    const weaponSocket = cloned.getObjectByName('weapon') ?? cloned.getObjectByName('hand_r') ?? null;
+
     return {
       root: cloned,
       mixer,
       actions,
       currentAnim: 'idle',
+      weaponSocket,
     };
   }
 
@@ -300,7 +359,11 @@ export class AssetLoader {
     actor.currentAnim = resolvedState;
   }
 
-  public spawnProp(key: PropModelKey, materialOverrides?: Record<string, string>): THREE.Object3D {
+  public spawnProp(
+    key: PropModelKey,
+    materialOverrides?: Record<string, string>,
+    castShadow = true,
+  ): THREE.Object3D {
     const gltf = this.cache.get(key);
     if (!gltf) {
       const box = new THREE.Mesh(
@@ -308,12 +371,13 @@ export class AssetLoader {
         new THREE.MeshStandardMaterial({ color: 0xc97b4b }),
       );
       box.position.y = 0.75;
-      box.castShadow = true;
+      box.castShadow = castShadow;
       box.receiveShadow = true;
       return box;
     }
     const shadowSkip = new Set([
       'glass',
+      'water',
       'eyes',
       'sclera',
       'headlight',
@@ -328,12 +392,36 @@ export class AssetLoader {
       'bamboo',
       'cushion',
       'plate',
+      'window',
+      'pane',
+      'door',
+      'shutter',
+      'roof_trim',
+      'spokes',
+      'seat',
+      'pedal',
+      'chain',
+      'handlebar',
+      'tire',
+      'sign',
+      'arch',
+      'plinth',
+      'base',
+      'accent',
+      'strip',
+      'stripe',
+      'porch',
+      'stairs',
+      'fence',
+      'blue_trim',
+      'red_band',
+      'green_band',
     ]);
     const clone = gltf.scene.clone(true);
     clone.traverse((obj) => {
       if ((obj as THREE.Mesh).isMesh) {
         const mesh = obj as THREE.Mesh;
-        mesh.castShadow = !shadowSkip.has(mesh.name);
+        mesh.castShadow = castShadow && !shadowSkip.has(mesh.name);
         mesh.receiveShadow = true;
         if (materialOverrides && mesh.material instanceof THREE.MeshStandardMaterial) {
           const overrideHex = materialOverrides[mesh.name] ?? materialOverrides[mesh.material.name];
@@ -364,6 +452,6 @@ export class AssetLoader {
     body.position.y = 0.9;
     body.castShadow = true;
     group.add(body);
-    return { root: group, mixer: null, actions: {}, currentAnim: 'idle' };
+    return { root: group, mixer: null, actions: {}, currentAnim: 'idle', weaponSocket: null };
   }
 }

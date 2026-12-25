@@ -4,9 +4,11 @@ export class InputController {
   private keys = new Set<string>();
   private queuedAttack = false;
   private queuedHeavy = false;
+  private queuedJump = false;
   private queuedDodge = false;
   private queuedInteract = false;
   private queuedVehicle = false;
+  private queuedWeaponSlot: number | null = null;
   private camDeltaYaw = 0;
   private camDeltaPitch = 0;
 
@@ -42,9 +44,11 @@ export class InputController {
     if (isBlocked) {
       this.queuedAttack = false;
       this.queuedHeavy = false;
+      this.queuedJump = false;
       this.queuedDodge = false;
       this.queuedInteract = false;
       this.queuedVehicle = false;
+      this.queuedWeaponSlot = null;
       this.touchMoveX = 0;
       this.touchMoveY = 0;
       this.touchSprint = false;
@@ -80,18 +84,22 @@ export class InputController {
       sprint: !this.blocked && (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.touchSprint),
       attackPressed: !this.blocked && this.queuedAttack,
       heavyPressed: !this.blocked && this.queuedHeavy,
+      jumpPressed: !this.blocked && this.queuedJump,
       dodgePressed: !this.blocked && this.queuedDodge,
       interactPressed: !this.blocked && this.queuedInteract,
       vehiclePressed: !this.blocked && this.queuedVehicle,
+      weaponSlotPressed: !this.blocked ? this.queuedWeaponSlot : null,
       camDeltaYaw: this.blocked ? 0 : this.camDeltaYaw,
       camDeltaPitch: this.blocked ? 0 : this.camDeltaPitch,
     };
 
     this.queuedAttack = false;
     this.queuedHeavy = false;
+    this.queuedJump = false;
     this.queuedDodge = false;
     this.queuedInteract = false;
     this.queuedVehicle = false;
+    this.queuedWeaponSlot = null;
     this.camDeltaYaw = 0;
     this.camDeltaPitch = 0;
 
@@ -111,10 +119,16 @@ export class InputController {
         if (e.code === 'KeyK') this.queuedHeavy = true;
         if (e.code === 'Space') {
           e.preventDefault();
-          this.queuedDodge = true;
+          this.queuedJump = true;
         }
+        if (e.code === 'KeyC' || e.code === 'KeyQ') this.queuedDodge = true;
         if (e.code === 'KeyE') this.queuedInteract = true;
         if (e.code === 'KeyF') this.queuedVehicle = true;
+        if (e.code === 'Digit1') this.queuedWeaponSlot = 0;
+        if (e.code === 'Digit2') this.queuedWeaponSlot = 1;
+        if (e.code === 'Digit3') this.queuedWeaponSlot = 2;
+        if (e.code === 'Digit4') this.queuedWeaponSlot = 3;
+        if (e.code === 'Digit5') this.queuedWeaponSlot = 4;
       }
     });
 
@@ -125,9 +139,12 @@ export class InputController {
     window.addEventListener('blur', () => {
       this.keys.clear();
       this.touchSprint = false;
+      this.touchMoveX = 0;
+      this.touchMoveY = 0;
+      this.resetKnob();
     });
 
-    // Canvas drag-to-orbit + tap/click to punch
+    // Mouse / pointer drag on canvas for camera orbit, short click for light attack
     this.canvas.addEventListener('pointerdown', (e) => {
       if (this.blocked) return;
       if (this.orbitPointerId === null) {
@@ -140,14 +157,16 @@ export class InputController {
     });
 
     this.canvas.addEventListener('pointermove', (e) => {
-      if (this.blocked || e.pointerId !== this.orbitPointerId) return;
+      if (e.pointerId !== this.orbitPointerId || this.blocked) return;
       const dx = e.clientX - this.orbitLastX;
       const dy = e.clientY - this.orbitLastY;
       this.orbitLastX = e.clientX;
       this.orbitLastY = e.clientY;
       this.orbitTotalDist += Math.hypot(dx, dy);
-      this.camDeltaYaw += dx * 0.0065;
-      this.camDeltaPitch += dy * 0.0045;
+
+      const sens = e.pointerType === 'touch' ? 0.0065 : 0.0048;
+      this.camDeltaYaw -= dx * sens;
+      this.camDeltaPitch += dy * sens;
     });
 
     const endOrbit = (e: PointerEvent) => {
@@ -156,25 +175,42 @@ export class InputController {
         this.queuedAttack = true;
       }
       this.orbitPointerId = null;
+      if (this.canvas.hasPointerCapture(e.pointerId)) {
+        this.canvas.releasePointerCapture(e.pointerId);
+      }
     };
-
     this.canvas.addEventListener('pointerup', endOrbit);
     this.canvas.addEventListener('pointercancel', endOrbit);
 
-    // Virtual Joystick (radial deadzone + floating anchor within pad)
+    // Virtual joystick
+    const maxRadius = 40;
+    const updateJoy = (clientX: number, clientY: number) => {
+      const dx = clientX - this.joyCenterX;
+      const dy = clientY - this.joyCenterY;
+      const dist = Math.hypot(dx, dy);
+      const clamped = Math.min(maxRadius, dist);
+      const angle = Math.atan2(dy, dx);
+      const kx = Math.cos(angle) * clamped;
+      const ky = Math.sin(angle) * clamped;
+      this.joystickKnob.style.transform = `translate(${kx.toFixed(1)}px, ${ky.toFixed(1)}px)`;
+      this.touchMoveX = clamped / maxRadius * Math.cos(angle);
+      this.touchMoveY = clamped / maxRadius * Math.sin(angle);
+    };
+
     this.joystickZone.addEventListener('pointerdown', (e) => {
+      if (this.blocked || this.joyPointerId !== null) return;
       e.stopPropagation();
       this.joyPointerId = e.pointerId;
       const rect = this.joystickZone.getBoundingClientRect();
       this.joyCenterX = rect.left + rect.width / 2;
       this.joyCenterY = rect.top + rect.height / 2;
       this.joystickZone.setPointerCapture(e.pointerId);
-      this.updateJoystick(e.clientX, e.clientY);
+      updateJoy(e.clientX, e.clientY);
     });
 
     this.joystickZone.addEventListener('pointermove', (e) => {
       if (e.pointerId !== this.joyPointerId) return;
-      this.updateJoystick(e.clientX, e.clientY);
+      updateJoy(e.clientX, e.clientY);
     });
 
     const endJoy = (e: PointerEvent) => {
@@ -183,74 +219,56 @@ export class InputController {
       this.touchMoveX = 0;
       this.touchMoveY = 0;
       this.resetKnob();
+      if (this.joystickZone.hasPointerCapture(e.pointerId)) {
+        this.joystickZone.releasePointerCapture(e.pointerId);
+      }
     };
     this.joystickZone.addEventListener('pointerup', endJoy);
     this.joystickZone.addEventListener('pointercancel', endJoy);
 
     // Touch action buttons
-    const bindPress = (id: string, onDown: () => void, onUp?: () => void) => {
+    const bindTap = (id: string, onTap: () => void) => {
       const btn = document.getElementById(id);
       if (!btn) return;
       btn.addEventListener('pointerdown', (e) => {
         e.preventDefault();
         e.stopPropagation();
-        onDown();
+        if (!this.blocked) onTap();
       });
-      if (onUp) {
-        btn.addEventListener('pointerup', (e) => {
-          e.stopPropagation();
-          onUp();
-        });
-        btn.addEventListener('pointercancel', onUp);
-      }
     };
 
-    bindPress('touch-attack', () => {
+    bindTap('touch-attack', () => {
       this.queuedAttack = true;
     });
-    bindPress('touch-heavy', () => {
+    bindTap('touch-heavy', () => {
       this.queuedHeavy = true;
     });
-    bindPress('touch-dodge', () => {
+    bindTap('touch-jump', () => {
+      this.queuedJump = true;
+    });
+    bindTap('touch-dodge', () => {
       this.queuedDodge = true;
     });
-    bindPress('touch-vehicle', () => {
+    bindTap('touch-vehicle', () => {
       this.queuedVehicle = true;
     });
-    bindPress('touch-interact', () => {
+    bindTap('touch-interact', () => {
       this.queuedInteract = true;
     });
-    bindPress(
-      'touch-sprint',
-      () => {
+
+    const sprintBtn = document.getElementById('touch-sprint');
+    if (sprintBtn) {
+      sprintBtn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
         this.touchSprint = true;
-      },
-      () => {
+      });
+      const releaseSprint = () => {
         this.touchSprint = false;
-      },
-    );
-  }
-
-  private updateJoystick(clientX: number, clientY: number): void {
-    const maxR = 46;
-    const dx = clientX - this.joyCenterX;
-    const dy = clientY - this.joyCenterY;
-    const dist = Math.hypot(dx, dy);
-    const clamped = Math.min(dist, maxR);
-    const angle = Math.atan2(dy, dx);
-    const knobX = Math.cos(angle) * clamped;
-    const knobY = Math.sin(angle) * clamped;
-    this.joystickKnob.style.transform = `translate(${knobX}px, ${knobY}px)`;
-
-    const norm = clamped / maxR;
-    const deadzone = 0.18;
-    if (norm <= deadzone) {
-      this.touchMoveX = 0;
-      this.touchMoveY = 0;
-    } else {
-      const scaled = (norm - deadzone) / (1 - deadzone);
-      this.touchMoveX = Math.cos(angle) * scaled;
-      this.touchMoveY = Math.sin(angle) * scaled;
+      };
+      sprintBtn.addEventListener('pointerup', releaseSprint);
+      sprintBtn.addEventListener('pointercancel', releaseSprint);
+      sprintBtn.addEventListener('pointerleave', releaseSprint);
     }
   }
 }

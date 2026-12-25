@@ -1,0 +1,21 @@
+# Puskesmas Kelurahan Kota Solo — Fasilitas kesehatan masyarakat + selasar ambulans
+flat()
+stone = box(14.5, 11.0, 0.32, z0=0) | mat("concrete", color="#969a9e", roughness=0.88)
+walls = join(
+  box(13.2, 8.6, 4.2, z0=0.32) | move(0, 0.6, 0),
+  [box(0.45, 0.45, 3.8, z0=0.32) | move(px, -4.6, 0) for px in (-3.2, 3.2)],
+  box(7.2, 2.2, 0.42, z0=3.75) | move(0, -3.9, 0)
+) | mat("stucco", color="#f5f7f6", roughness=0.82)
+green_band = box(13.5, 8.9, 0.55, z0=4.05) | move(0, 0.6, 0) | mat("paint", color="#1b8057", roughness=0.5)
+cross_red = join(
+  box(1.1, 0.2, 0.36, at=(0, -5.04, 4.35)),
+  box(0.36, 0.2, 1.1, at=(0, -5.04, 4.35))
+) | mat("paint", color="#cc2626", roughness=0.4)
+glass = join(
+  box(2.4, 0.18, 2.4, z0=0.4) | move(0, -3.72, 0),
+  [box(1.8, 0.16, 1.4, z0=1.6) | move(px, -3.72, 0) for px in (-4.4, 4.4)]
+) | mat("glass", color="#223544", roughness=0.14, metallic=0.38)
+roof = loft([
+  [(-7.2, -4.2, 4.6), (7.2, -4.2, 4.6), (7.2, 5.4, 4.6), (-7.2, 5.4, 4.6)],
+  [(-4.6, 0.2, 6.45), (4.6, 0.2, 6.45), (4.6, 1.0, 6.45), (-4.6, 1.0, 6.45)]
+]) | mat("clay", color="#9f4024", roughness=0.82)

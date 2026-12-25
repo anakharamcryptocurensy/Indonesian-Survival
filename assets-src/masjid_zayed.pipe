@@ -1,0 +1,35 @@
+# Masjid Raya Sheikh Zayed Solo — Kubah marmer putih, menara menjulang & lis emas Abu Dhabi-Solo
+flat()
+stone = join(
+  box(22.0, 20.0, 0.65, z0=0),
+  box(7.0, 2.6, 0.35, z0=0.25) | move(0, -10.8, 0)
+) | mat("marble", color="#d8d4c8", roughness=0.45)
+
+# Badan masjid & serambi pelengkung + 4 menara sudut tinggi
+_hall = box(17.5, 15.5, 6.2, z0=0.65) | bevel(vertical, 0.35, segs=2)
+_minarets = join([
+  cyl(0.65, 16.5, z0=0.65, segs=12, at=(sx, sy, 0)) | add(box(1.5, 1.5, 0.45, at=(sx, sy, 12.0)))
+  for sx in (-9.6, 9.6) for sy in (-8.4, 8.4)
+])
+_portals = join([box(1.1, 1.6, 4.8, z0=0.65) | move(px, -8.2, 0) for px in (-5.2, -2.6, 2.6, 5.2)])
+walls = join(_hall, _minarets, _portals) | mat("stucco", color="#f6f4ee", roughness=0.55)
+
+# Kubah utama + kubah pendamping + puncak menara
+_main_dome = sphere(3.8, segs=24, rings=14) | scale(1, 1, 1.15) | move(0, 0.4, 7.0)
+_side_domes = join([
+  sphere(1.65, segs=16, rings=10) | scale(1, 1, 1.12) | move(dx, dy, 6.85)
+  for dx in (-5.4, 5.4) for dy in (-4.2, 4.2)
+])
+_minaret_domes = join([
+  sphere(0.68, segs=14, rings=8) | scale(1, 1, 1.45) | move(sx, sy, 17.2)
+  for sx in (-9.6, 9.6) for sy in (-8.4, 8.4)
+])
+domes = join(_main_dome, _side_domes, _minaret_domes) | mat("marble", color="#fbfaf6", roughness=0.32)
+
+# Ornamen & mahkota emas pada kubah dan pintu gerbang
+_gold_finials = join(
+  cone(0.28, 0.04, 1.8, z0=11.1, segs=10) | move(0, 0.4, 0),
+  [cone(0.14, 0.03, 1.1, z0=18.0, segs=8) | move(sx, sy, 0) for sx in (-9.6, 9.6) for sy in (-8.4, 8.4)],
+  box(17.8, 15.8, 0.35, z0=6.75) | bevel(vertical, 0.3)
+)
+trim = _gold_finials | mat("gold", color="#deb448", metallic=0.88, roughness=0.24)
